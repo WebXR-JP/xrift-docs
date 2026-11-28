@@ -160,7 +160,7 @@ xrift upload item
 
 On the first upload, you will be prompted for a title (required) and description (optional). If `item.title` is already set in `xrift.json`, the prompt is skipped.
 
-After uploading, a code review runs automatically (usually completed in a few minutes). Once approved, the item is published and becomes available from your inventory.
+After uploading, a code review runs automatically (usually completed in a few minutes). Once approved, the item becomes available from your inventory. New items are created as unlisted; to make one public, turn on "Publish item" on the item's detail page.
 
 ## Next Steps
 

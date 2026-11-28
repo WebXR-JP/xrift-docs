@@ -109,7 +109,9 @@ xrift upload world
 
 Before uploading, the build script defined in `xrift.json` runs automatically. For new worlds, you will be prompted to enter metadata such as title and description.
 
-After uploading, a code review is performed automatically (usually completed in a few minutes). Once the review is passed, the world will be published. If the review fails, the world will not be published, and the version that last passed the review will remain published.
+After uploading, a code review is performed automatically (usually completed in a few minutes). Once the review is passed, the world can be entered with that version. If the review fails, the world stays on the version that last passed the review.
+
+New worlds are created as unlisted (only people with the URL can enter), and passing the review does not add them to the world list. To list a world, turn on "Publish to world list" in the Settings tab of the world's detail page.
 
 ### xrift upload item
 
@@ -121,7 +123,7 @@ xrift upload item
 
 Before uploading, the `item.buildCommand` defined in `xrift.json` runs automatically. For new items, you will be prompted to enter a title (required) and description (optional).
 
-After uploading, a code review is performed automatically. Once the review is passed, the item will be published and can be used in worlds from your inventory.
+After uploading, a code review is performed automatically. Once the review is passed, the item can be used in worlds from your inventory. New items are created as unlisted; to make one public, turn on "Publish item" on the item's detail page.
 
 ## Security Checks
 

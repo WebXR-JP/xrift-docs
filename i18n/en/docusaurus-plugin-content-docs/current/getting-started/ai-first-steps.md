@@ -108,7 +108,9 @@ You can ask the agent to publish, too.
 I want to publish this world to XRift. Log in with `xrift login`, then run `xrift upload world`. Ask me whenever input is needed.
 ```
 
-Logging in opens the browser, where you sign in with your XRift account. The first time, you are asked for a title and description. After the upload, the code is reviewed automatically (usually within a few minutes), and the world is published once it passes. If the review fails, paste the message to the agent and have it fix the problem.
+Logging in opens the browser, where you sign in with your XRift account. The first time, you are asked for a title and description. After the upload, the code is reviewed automatically (usually within a few minutes), and once it passes, the world can be entered. If the review fails, paste the message to the agent and have it fix the problem.
+
+Passing the review does not make the world visible to everyone right away. New worlds are unlisted (only people with the URL can enter) and do not appear in the world list. To list it, turn on "Publish to world list" in the Settings tab of the world's detail page.
 
 ## When Things Go Wrong
 
