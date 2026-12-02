@@ -50,7 +50,7 @@ Open the `npm run dev` page with Chrome DevTools device mode (touch) to get the 
 
 ## Test VR locally
 
-Use the "VR に入る" (Enter VR) button at the bottom of the `npm run dev` page to enter VR without uploading (`@xrift/world-components` 0.67.0+).
+Use the "🥽 Enter VR" button at the top right of the `npm run dev` page to enter VR without uploading (`@xrift/world-components` 0.67.0+; up to 0.73.x it is the "VR に入る" button at the bottom).
 
 - **No headset needed**: on `localhost`, an emulator (Meta Quest 3) is installed and you move the controllers from its control panel
 - **On a headset**: WebXR requires HTTPS, so start with `npm run dev:vr` and open `https://<your PC's IP>:5173` in the headset browser (the certificate is self-signed; continue past the warning)

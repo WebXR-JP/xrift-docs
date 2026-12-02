@@ -860,10 +860,11 @@ Clipping distances configurable via the `camera` prop. Corresponds to the `world
 - **Confirm & text input (0.69.0+)**: `useConfirm` and `TextInput` show the same screens as production (a 3D panel in front of you for confirm in VR; text input leaves VR first)
 - **World Storage (0.70.0+)**: `useWorldStorage` values are saved to localStorage and survive reloads. Limits and errors match production
 - **Mobile controls (0.71.0+)**: On touch devices (including DevTools device mode), shows the same virtual joystick and buttons (grab / release, interact, jump) as production. Drag on the screen to look around
-- **VR (0.67.0+)**: Enter VR with the "VR に入る" (Enter VR) button at the bottom. On `localhost` an emulator lets you test without a headset. Controls match production (table below). Grabbing with the grip requires 0.68.0+
+- **VR (0.67.0+)**: Enter VR with the "🥽 Enter VR" button at the top right (the "VR に入る" button at the bottom up to 0.73.x). On `localhost` an emulator lets you test without a headset. Controls match production (table below). Grabbing with the grip requires 0.68.0+
 - **Crosshair UI**: Center-screen crosshair (highlights on hit)
 - **Guide UI**: Pointer lock state guidance UI
-- **Controls Help UI**: UI displaying control instructions
+- **Controls Help UI**: UI displaying control instructions (from 0.74.0, shown at the bottom right for 5 seconds, as in production)
+- **Dashboard and debug window (0.74.0+)**: Open the same dashboard as production with the ☰ button at the top right or Esc. Turn on the debug window under the developer settings to show FPS, geometry and texture counts, estimated VRAM, and position / movement state on the left of the screen (the setting survives reloads)
 
 #### Controls
 
@@ -874,7 +875,7 @@ Clipping distances configurable via the `camera` prop. Corresponds to the `world
 | Space / E | Jump (stand up while seated) |
 | G | Grab / Place where it is (`Grabbable` targets) |
 | Click (while grabbing) | Use the held object (`onUseStart` / `onUseEnd`; does not interact) |
-| ESC | Release pointer lock (keeps holding while grabbing) |
+| ESC | Release pointer lock (keeps holding while grabbing). When not locked, opens / closes the dashboard (0.74.0+) |
 
 | VR input | Description |
 |----------|-------------|
