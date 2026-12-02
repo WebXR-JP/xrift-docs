@@ -194,7 +194,7 @@ interface GrabHoldEvent {
 :::note[Controls]
 - **PC**: Aim with the center crosshair and press **G** to hold it in your right hand. Press **G** again to place it where it is. **Click** while holding to "use" it. You keep holding it even when **Esc** or switching tabs releases the pointer lock
 - **Smartphones and tablets**: Point the crosshair at a grabbable object and a **Grab** button appears above the interact button. Tap it to hold the object; the button turns into **Release**, which places it where it is. While holding, the interact button turns into a **Use** button (dimmed for objects with no use action)
-- **VR**: Squeeze the grip to grab what your hand is touching, or what the ray points at if nothing is touching. Release the grip to place it. The **trigger** of the holding hand is "use" (the other hand's trigger still interacts). For objects grabbed with the ray, move the right stick up or down to move them farther or closer
+- **VR**: Squeeze the grip to grab what your hand is touching, or what the ray points at if nothing is touching. Either way, the object snaps to your palm: the center of its bounds goes to the palm and its front (-Z) faces where the hand points. Release the grip to place it. The **trigger** of the holding hand is "use" (the other hand's trigger still interacts)
 - Objects held by someone else can't be grabbed
 
 In `DevEnvironment`, you can test it with the same PC controls (`@xrift/world-components` 0.61.1 or later), and with the VR controls too (0.68.0 or later).
@@ -883,7 +883,6 @@ Clipping distances configurable via the `camera` prop. Corresponds to the `world
 | A | Jump (stand up while seated) |
 | Trigger (pinch with hands) | Interact / Sit on seats ("use" on the hand holding an object) |
 | Grip | Grab / release to place (0.68.0+) |
-| Right stick up/down | Move an object held by the ray farther or closer |
 
 :::note[Prerequisites]
 Installation of `@react-three/rapier` (`^2.0.0`) is required (optional peerDependency).
