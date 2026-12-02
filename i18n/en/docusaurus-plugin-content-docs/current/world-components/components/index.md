@@ -883,7 +883,6 @@ Clipping distances configurable via the `camera` prop. Corresponds to the `world
 | A | Jump (stand up while seated) |
 | Trigger (pinch with hands) | Interact / Sit on seats ("use" on the hand holding an object) |
 | Grip | Grab / release to place (0.68.0+) |
-| Right stick up/down | Move an object held by the ray farther or closer |
 
 :::note[Prerequisites]
 Installation of `@react-three/rapier` (`^2.0.0`) is required (optional peerDependency).
