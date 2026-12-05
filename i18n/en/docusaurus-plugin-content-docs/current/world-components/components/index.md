@@ -194,7 +194,7 @@ interface GrabHoldEvent {
 :::note[Controls]
 - **PC**: Aim with the center crosshair and press **G** to hold it in your right hand. Press **G** again to place it where it is. **Click** while holding to "use" it. You keep holding it even when **Esc** or switching tabs releases the pointer lock
 - **Smartphones and tablets**: Point the crosshair at a grabbable object and a **Grab** button appears above the interact button. Tap it to hold the object; the button turns into **Release**, which places it where it is. While holding, the interact button turns into a **Use** button (dimmed for objects with no use action)
-- **VR**: Squeeze the grip to grab what your hand is touching, or what the ray points at if nothing is touching. Either way, the object snaps to your palm: the center of its bounds goes to the palm and its front (-Z) faces where the hand points. Release the grip to place it. The **trigger** of the holding hand is "use" (the other hand's trigger still interacts)
+- **VR**: Squeeze the grip to grab what your hand is touching, or what the ray points at if nothing is touching. Either way, the object snaps to your palm: its origin goes to the palm and its front (-Z) faces where the hand points (as on PC and smartphones, the origin is what you hold, so put the origin where it should be gripped). Release the grip to place it. The **trigger** of the holding hand is "use" (the other hand's trigger still interacts)
 - Objects held by someone else can't be grabbed
 
 In `DevEnvironment`, you can test it with the same PC controls (`@xrift/world-components` 0.61.1 or later), and with the VR controls too (0.68.0 or later).
