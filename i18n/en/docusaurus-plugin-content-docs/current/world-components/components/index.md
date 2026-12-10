@@ -800,8 +800,11 @@ A component that provides a local development environment. Used in the world tem
 `DevEnvironment` is for local preview when running `npm run dev` in a world development project. Do not use it inside actual world content such as `World.tsx`. It is also not used for item development (the item template uses its own `dev.tsx`).
 :::
 
+Import `DevEnvironment` from the separate entry point `@xrift/world-components/dev` (0.75.0 or later; up to 0.74.x it is exported from `@xrift/world-components`). Import `/dev` only from `dev.tsx`, never from `World.tsx` or other code that goes into the production build. This keeps development-only code such as the VR emulator out of your world's production build.
+
 ```tsx
-import { DevEnvironment, XRiftProvider } from '@xrift/world-components'
+import { XRiftProvider } from '@xrift/world-components'
+import { DevEnvironment } from '@xrift/world-components/dev'
 import { World } from './World'
 import xriftConfig from '../xrift.json'
 
