@@ -777,8 +777,11 @@ export const MyWorld = () => {
 `DevEnvironment` はワールド開発プロジェクトで `npm run dev` を実行した際のローカル確認用です。`World.tsx` などの実際のワールドコンテンツ内では使用しないでください。また、アイテム開発では使用しません（アイテムテンプレートは独自の `dev.tsx` を持ちます）。
 :::
 
+`DevEnvironment` は本体とは別の入口 `@xrift/world-components/dev` から import します（0.75.0 以降。0.74.x までは `@xrift/world-components` から）。`/dev` を import するのは `dev.tsx` だけにして、`World.tsx` など本番ビルドに入るコードからは import しないでください。そうすれば VR エミュレーターなどの開発用のコードがワールドの本番ビルドに入りません。
+
 ```tsx
-import { DevEnvironment, XRiftProvider } from '@xrift/world-components'
+import { XRiftProvider } from '@xrift/world-components'
+import { DevEnvironment } from '@xrift/world-components/dev'
 import { World } from './World'
 import xriftConfig from '../xrift.json'
 
