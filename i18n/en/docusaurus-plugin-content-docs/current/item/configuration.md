@@ -145,6 +145,8 @@ Declares the permissions the item requires. Declared permissions are considered 
 
 Specifies external domains the item's code communicates with. `@xrift/code-security` statically analyzes the code and blocks communication to domains not listed here.
 
+`xrift.net` and its subdomains (such as `api.xrift.net` and `assets.xrift.net`) are managed by XRift, so they can be used without being listed. If listed, they are not shown on the approval screen.
+
 #### allowedCodeRules
 
 Declares which rules of the `@xrift/code-security` code check should be relaxed because the item needs them. Only the rules listed under "Relaxable rules" can be relaxed.

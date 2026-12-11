@@ -279,6 +279,8 @@ Declares the permissions required by the world. Declared permissions are shown t
 
 Specifies external domains that the world's code communicates with. Communication to unauthorized domains is detected and blocked by `@xrift/code-security` code analysis.
 
+`xrift.net` and its subdomains (such as `api.xrift.net` and `assets.xrift.net`) are managed by XRift, so they can be used without being listed. If listed, they are not shown on the approval screen.
+
 #### allowedCodeRules
 
 Declares which rules of the `@xrift/code-security` code check should be relaxed because the world needs them. Declared rules are shown on the approval screen when entering, and visitors enter after consenting. Only the rules listed under "Relaxable rules" can be relaxed.
