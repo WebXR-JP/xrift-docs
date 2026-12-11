@@ -2098,6 +2098,92 @@ Renamed from `useAudioVolume` to `useVoiceVolumeOverride` in v0.34.0. The old na
 
 ---
 
+### useWorldAudio
+
+A hook that returns the output for world sound: an `AudioContext` and the node to connect to (v0.76.0+). When you play BGM or sound effects with Web Audio, use this instead of `new AudioContext()` and `context.destination`.
+
+Sound connected here follows the "World volume" that each player sets in their settings. The `AudioContext` is a single one shared with the platform, so it does not multiply however many sounds you play (each `AudioContext` takes an OS audio output, and with many of them some sounds go silent on some devices).
+
+```tsx
+import { useLoader } from '@react-three/fiber';
+import { useWorldAudio, useXRift } from '@xrift/world-components';
+import { useEffect } from 'react';
+import { AudioLoader } from 'three';
+
+// Loop public/bgm.mp3
+function Bgm() {
+  const { baseUrl } = useXRift();
+  const { getContext, getDestination } = useWorldAudio();
+  const buffer = useLoader(AudioLoader, `${baseUrl}bgm.mp3`);
+
+  useEffect(() => {
+    const source = getContext().createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(getDestination()); // Connect here, not to context.destination
+    source.start();
+
+    return () => {
+      // Clean up by stopping and disconnecting. Never close() the AudioContext
+      source.stop();
+      source.disconnect();
+    };
+  }, [buffer, getContext, getDestination]);
+
+  return null;
+}
+```
+
+For sound effects, create an `AudioBufferSourceNode` each time you play one (it is single-use).
+
+```tsx
+import { useLoader } from '@react-three/fiber';
+import { Interactable, useWorldAudio, useXRift } from '@xrift/world-components';
+import { useCallback } from 'react';
+import { AudioLoader } from 'three';
+
+function Bell() {
+  const { baseUrl } = useXRift();
+  const { getContext, getDestination } = useWorldAudio();
+  const buffer = useLoader(AudioLoader, `${baseUrl}bell.mp3`);
+
+  const handleInteract = useCallback(() => {
+    const source = getContext().createBufferSource();
+    source.buffer = buffer;
+    source.connect(getDestination());
+    source.start();
+  }, [buffer, getContext, getDestination]);
+
+  return (
+    <Interactable id="bell" onInteract={handleInteract} interactionText="Ring">
+      <mesh>
+        <sphereGeometry args={[0.3]} />
+        <meshStandardMaterial color="gold" />
+      </mesh>
+    </Interactable>
+  );
+}
+```
+
+#### Return Value
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `getContext` | `() => AudioContext` | The `AudioContext` for world sound (shared with the platform) |
+| `getDestination` | `() => AudioNode` | The node to connect sound to. Use it instead of `context.destination` |
+
+#### Notes
+
+- **Do not create your own `AudioContext` with `new AudioContext()`.** The platform still applies the volume if you do, but `useWorldAudio` is the reliable way
+- **Do not call `close()` / `suspend()`.** The `AudioContext` is shared, so other sounds would stop too. Clean up with `stop()` / `disconnect()` on your nodes
+- **Playing an `<audio>` element or `new Audio()` directly with `play()` ignores the "World volume"** (and `volume` has no effect on iOS). If you use one, connect it to the output with `getContext().createMediaElementSource(audio)`
+- Sound from `VideoScreen` / `VideoPlayer` / `LiveVideoPlayer` / `Video180Sphere` goes to this output automatically from v0.76.0
+- three's `PositionalAudio` (including drei's `PositionalAudio`) works as is. On the platform it follows the "World volume"
+- Browsers do not play sound before the player interacts with the page. In production, the click to enter the instance takes care of that. In `DevEnvironment`, click the screen once before checking sound
+- The `AudioContext` is shared, so you cannot choose its sample rate
+
+---
+
 ### useBillboardY
 
 A hook that rotates the target Object3D toward the camera around the Y axis only, every frame. It is used inside the `BillboardY` component, and you can use it directly when you want to apply it to any Object3D.
