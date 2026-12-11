@@ -2074,6 +2074,92 @@ v0.34.0 で `useAudioVolume` から `useVoiceVolumeOverride` にリネームさ�
 
 ---
 
+### useWorldAudio
+
+ワールドの音を鳴らすための出口（`AudioContext` とつなぎ先）を返すフックです（v0.76.0〜）。Web Audio で BGM や効果音を鳴らすときは、`new AudioContext()` と `context.destination` の代わりにこれを使ってください。
+
+ここへつないだ音には、プレイヤーが設定で決める「ワールドの音量」が掛かります。また `AudioContext` はプラットフォームと共有の 1 つなので、音源をいくつ鳴らしても増えません（`AudioContext` は 1 つごとに OS の出力を使い、数が多いと端末によって一部の音が鳴らなくなります）。
+
+```tsx
+import { useLoader } from '@react-three/fiber';
+import { useWorldAudio, useXRift } from '@xrift/world-components';
+import { useEffect } from 'react';
+import { AudioLoader } from 'three';
+
+// public/bgm.mp3 をループで流す
+function Bgm() {
+  const { baseUrl } = useXRift();
+  const { getContext, getDestination } = useWorldAudio();
+  const buffer = useLoader(AudioLoader, `${baseUrl}bgm.mp3`);
+
+  useEffect(() => {
+    const source = getContext().createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(getDestination()); // context.destination ではなく、ここへつなぐ
+    source.start();
+
+    return () => {
+      // 後片付けは止めて切り離すだけ。AudioContext は close() しない
+      source.stop();
+      source.disconnect();
+    };
+  }, [buffer, getContext, getDestination]);
+
+  return null;
+}
+```
+
+効果音は、鳴らすたびに `AudioBufferSourceNode` を作ります（1 回鳴らしたら使い捨てです）。
+
+```tsx
+import { useLoader } from '@react-three/fiber';
+import { Interactable, useWorldAudio, useXRift } from '@xrift/world-components';
+import { useCallback } from 'react';
+import { AudioLoader } from 'three';
+
+function Bell() {
+  const { baseUrl } = useXRift();
+  const { getContext, getDestination } = useWorldAudio();
+  const buffer = useLoader(AudioLoader, `${baseUrl}bell.mp3`);
+
+  const handleInteract = useCallback(() => {
+    const source = getContext().createBufferSource();
+    source.buffer = buffer;
+    source.connect(getDestination());
+    source.start();
+  }, [buffer, getContext, getDestination]);
+
+  return (
+    <Interactable id="bell" onInteract={handleInteract} interactionText="鳴らす">
+      <mesh>
+        <sphereGeometry args={[0.3]} />
+        <meshStandardMaterial color="gold" />
+      </mesh>
+    </Interactable>
+  );
+}
+```
+
+#### 戻り値
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `getContext` | `() => AudioContext` | ワールドの音に使う `AudioContext`（プラットフォームと共有） |
+| `getDestination` | `() => AudioNode` | 音をつなぐ先。`context.destination` の代わりに使う |
+
+#### 注意事項
+
+- **`new AudioContext()` で自分の `AudioContext` を作らないでください**。作った場合もプラットフォーム側で音量は掛けますが、`useWorldAudio` を使うほうが確実です
+- **`close()` / `suspend()` を呼ばないでください**。`AudioContext` は共有なので、ほかの音まで止まります。片付けはノードの `stop()` / `disconnect()` で行います
+- **`<audio>` 要素や `new Audio()` をそのまま `play()` すると、「ワールドの音量」が効きません**（iOS では `volume` も効きません）。使う場合は `getContext().createMediaElementSource(audio)` で出口へつないでください
+- `VideoScreen` / `VideoPlayer` / `LiveVideoPlayer` / `Video180Sphere` の音は、v0.76.0 から自動でこの出口へつながります
+- three の `PositionalAudio`（drei の `PositionalAudio` を含む）もそのまま使えます。プラットフォームでは「ワールドの音量」が掛かります
+- ブラウザは、プレイヤーが操作する前に音を出せません。本番では入室のクリックで鳴らせる状態になっています。`DevEnvironment` では、画面を 1 回クリックしてから音を確認してください
+- 共有の `AudioContext` なので、サンプルレートは指定できません
+
+---
+
 ### useBillboardY
 
 対象の Object3D を毎フレームカメラに向けてY軸のみ回転させるフックです。`BillboardY` コンポーネントの内部で使用されていますが、任意の Object3D に適用したい場合に直接使えます。
