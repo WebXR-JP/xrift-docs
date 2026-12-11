@@ -283,10 +283,38 @@ No display name or icon. Look them up from `useUsers()` by `id` if you need them
 interface SeatControlInput {
   forward: number;  // Forward is +1, backward -1 (W / S on a keyboard)
   right: number;    // Right is +1, left -1 (D / A on a keyboard)
+  buttons: SeatControlButtons; // Buttons (0.77.0+)
+}
+
+interface SeatControlButtons {
+  primary: boolean;   // Gamepad A (×) only. Not recommended (see the caution below)
+  secondary: boolean; // Shift on a keyboard, gamepad B (○), right-hand B in VR
 }
 ```
 
 What you receive is **which way the player wants to move**, not how far. Whether `right` means steering or strafing is for your vehicle to decide.
+
+`buttons` are `true` while held. Use them when the player should press buttons from the seat, such as an arcade cabinet they sit at.
+
+:::caution[Do not rely on `primary` (Space)]
+Jumping while seated (Space on a keyboard, the jump button on mobile, right-hand A in VR, or the raise-your-hands jump) **makes the player stand up**. None of these reach `primary`. Only gamepad A reaches it (on a gamepad, the player stands up by holding the ≡ menu button).
+
+So relying on `primary` for a gimmick is not recommended. If you need a button every platform can press, use `secondary`.
+:::
+
+#### Making the player stand up (useLeaveSeat)
+
+To stand the local player up for game reasons, such as on game over, use `useLeaveSeat()` (0.77.0+). It does nothing if the player is not seated. The player lands in the same place as when they jump off (`exitOffset`).
+
+```tsx
+import { useLeaveSeat } from '@xrift/world-components';
+
+const { leaveSeat } = useLeaveSeat();
+
+const handleGameOver = useCallback(() => {
+  leaveSeat();
+}, [leaveSeat]);
+```
 
 :::tip[Why not raw key events]
 You can read raw keys with `window.addEventListener('keydown')`, but `onControlInput` gives you three things they cannot.
