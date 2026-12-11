@@ -283,10 +283,38 @@ interface SeatOccupant {
 interface SeatControlInput {
   forward: number;  // 前後。前が +1、後ろが -1（キーボードなら W / S）
   right: number;    // 左右。右が +1、左が -1（キーボードなら D / A）
+  buttons: SeatControlButtons; // ボタン（0.77.0 以降）
+}
+
+interface SeatControlButtons {
+  primary: boolean;   // ゲームパッドの A（×）だけ。非推奨（下の注意を参照）
+  secondary: boolean; // キーボードの Shift・ゲームパッドの B（○）・VR の右手 B
 }
 ```
 
 渡されるのは「どれだけ動くか」ではなく**「どの向きに動かしたいか」**です。`right` を旋回（ハンドル）と解釈するか横滑りと解釈するかは、乗り物側が決めます。
+
+`buttons` は押している間 `true` になります。座って遊ぶゲーム機など、座席からボタンを押させたいときに使います。
+
+:::caution[`primary`（スペース）には頼らない]
+座っている間にジャンプ（キーボードの Space・スマホのジャンプボタン・VR の右手 A・手を上げるジャンプ）をすると、**座席から降ります**。これらは `primary` には届きません。`primary` に届くのはゲームパッドの A だけです（ゲームパッドはメニューの ≡ の長押しで降ります）。
+
+そのため、ギミックの操作を `primary` に頼るのは非推奨です。どの環境でも押せるボタンが要るときは `secondary` を使ってください。
+:::
+
+#### ゲームの都合で降ろす（useLeaveSeat）
+
+ゲームオーバーで席を立たせるなど、ワールドの都合で自分を座席から降ろしたいときは `useLeaveSeat()` を使います（0.77.0 以降）。座っていなければ何もしません。降りる位置はジャンプで降りたときと同じ（`exitOffset`）です。
+
+```tsx
+import { useLeaveSeat } from '@xrift/world-components';
+
+const { leaveSeat } = useLeaveSeat();
+
+const handleGameOver = useCallback(() => {
+  leaveSeat();
+}, [leaveSeat]);
+```
 
 :::tip[生のキーイベントとの違い]
 `window.addEventListener('keydown')` で乗り物を作ることもできますが、`onControlInput` には3つの利点があります。
