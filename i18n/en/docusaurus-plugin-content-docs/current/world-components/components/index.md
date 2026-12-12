@@ -1868,6 +1868,87 @@ When `yaw` is omitted, the player's current orientation is maintained after tele
 
 ---
 
+### useChat
+
+A hook that posts text to the chat of everyone in the instance. Use it for things like announcing a goal or a score, or showing a dice roll.
+
+```tsx
+import { useChat } from '@xrift/world-components';
+
+function MyComponent() {
+  const { postMessage } = useChat();
+
+  const handleGoal = useCallback(() => {
+    postMessage('Goal!');
+  }, [postMessage]);
+}
+```
+
+#### API
+
+```typescript
+const { postMessage } = useChat()
+
+postMessage(text: string): void
+```
+
+#### How it is shown
+
+- The sender is shown as the world name, or the item name when called inside an item
+- The name of the person who triggered it is shown as well
+- It appears in the chat and its history (including the chat tab in VR) in a color that sets it apart from what people say. It is not shown in the speech bubble above avatars, and it is not read aloud
+- URLs are not turned into links
+
+#### Limits
+
+| Item | Limit |
+|------|-------|
+| Length | 200 characters |
+| Lines | 5 lines (use `\n` for line breaks) |
+| Rate | 5 messages per 10 seconds per person |
+
+Messages over the limits are dropped without notice.
+
+:::warning[Call it only on the device of the person who acted]
+Your world code runs separately on every participant's device. If you call `postMessage` somewhere that runs on everyone's device at the same time (a timer, a change of a `useInstanceState` value, etc.), **the same message is posted once per participant**.
+
+Call it somewhere that only runs on the device of the person who acted, such as inside `onInteract` of an `Interactable`.
+:::
+
+#### Example
+
+##### Announce a goal
+
+```tsx
+import { useChat, useUsers, Interactable } from '@xrift/world-components'
+import { useCallback } from 'react'
+
+function GoalFlag() {
+  const { postMessage } = useChat()
+  const { localUser } = useUsers()
+
+  // onInteract runs only on the device of the person who pressed it, so one message is posted
+  const handleGoal = useCallback(() => {
+    postMessage(`${localUser?.displayName ?? 'Someone'} reached the goal!`)
+  }, [postMessage, localUser])
+
+  return (
+    <Interactable id="goal-flag" onInteract={handleGoal} interactionText="Goal">
+      <mesh>
+        <boxGeometry args={[0.2, 2, 0.2]} />
+        <meshStandardMaterial color="gold" />
+      </mesh>
+    </Interactable>
+  )
+}
+```
+
+:::tip[In development]
+Outside the platform, such as in `DevEnvironment`, `postMessage` only logs to the browser console. Messages appear in the chat only inside an XRift instance.
+:::
+
+---
+
 ### useConfirm
 
 A hook for displaying a confirmation modal to the user. Use it to ask for confirmation before important actions such as world navigation.

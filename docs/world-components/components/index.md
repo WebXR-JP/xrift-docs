@@ -1844,6 +1844,87 @@ function MyWorld() {
 
 ---
 
+### useChat
+
+インスタンスにいる全員のチャット欄に、テキストを流すフックです。ゴールやスコアの知らせ、サイコロの結果などに使えます。
+
+```tsx
+import { useChat } from '@xrift/world-components';
+
+function MyComponent() {
+  const { postMessage } = useChat();
+
+  const handleGoal = useCallback(() => {
+    postMessage('ゴールしました！');
+  }, [postMessage]);
+}
+```
+
+#### API
+
+```typescript
+const { postMessage } = useChat()
+
+postMessage(text: string): void
+```
+
+#### 表示のされ方
+
+- 送り主はワールド名です。アイテムの中で呼んだときはアイテム名になります
+- 呼んだ人（操作した人）の名前も一緒に出ます
+- 人の発言と見分けられる色で、チャット欄と履歴（VR のチャットタブを含む）に出ます。アバターの頭上の吹き出しや読み上げには出ません
+- URL はリンクになりません
+
+#### 制限
+
+| 項目 | 上限 |
+|------|------|
+| 長さ | 200 文字 |
+| 行数 | 5 行（`\n` で改行できます） |
+| 回数 | 1 人あたり 10 秒に 5 件 |
+
+上限を超えたものは、知らせなく捨てられます。
+
+:::warning[操作した人の端末だけで呼ぶ]
+ワールドのコードは、参加者全員の端末でそれぞれ動いています。全員の端末で同時に通る場所（タイマー、`useInstanceState` の値が変わったときなど）で `postMessage` を呼ぶと、**人数分の同じメッセージ**が流れます。
+
+`Interactable` の `onInteract` の中など、操作した本人の端末でだけ通る場所で呼んでください。
+:::
+
+#### 使用例
+
+##### ゴールしたら知らせる
+
+```tsx
+import { useChat, useUsers, Interactable } from '@xrift/world-components'
+import { useCallback } from 'react'
+
+function GoalFlag() {
+  const { postMessage } = useChat()
+  const { localUser } = useUsers()
+
+  // onInteract は押した本人の端末でだけ呼ばれるので、メッセージは 1 件だけ流れる
+  const handleGoal = useCallback(() => {
+    postMessage(`${localUser?.displayName ?? 'だれか'}さんがゴールしました！`)
+  }, [postMessage, localUser])
+
+  return (
+    <Interactable id="goal-flag" onInteract={handleGoal} interactionText="ゴール">
+      <mesh>
+        <boxGeometry args={[0.2, 2, 0.2]} />
+        <meshStandardMaterial color="gold" />
+      </mesh>
+    </Interactable>
+  )
+}
+```
+
+:::tip[開発環境では]
+`DevEnvironment` などプラットフォームの外では、`postMessage` はブラウザのコンソールに出すだけです。チャット欄に出るのは XRift のインスタンスの中だけです。
+:::
+
+---
+
 ### useConfirm
 
 ユーザーに確認モーダルを表示するフックです。ワールド移動など重要なアクションの前に確認を求めることができます。
