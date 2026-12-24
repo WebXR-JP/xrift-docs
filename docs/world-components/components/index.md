@@ -873,6 +873,7 @@ createRoot(rootElement).render(
 - **案内UI**: ポインターロック状態の案内UI
 - **操作説明UI**: 操作方法を表示するUI（0.74.0 以降は本番と同じく、右下に 5 秒だけ出す）
 - **ダッシュボード・デバッグウィンドウ（0.74.0 以降）**: 右上の ☰ か Esc で本番と同じダッシュボードを開ける。「開発向け設定」のデバッグウィンドウをオンにすると、画面の左に FPS・ジオメトリとテクスチャの数・VRAM の概算・位置や移動の状態を出す（切り替えはリロードしても残る）
+- **言語の切り替え（0.80.0 以降）**: ダッシュボードの「言語」で、`useLanguage` が返す値とコンポーネントの文を切り替える（リロードしても残る）
 
 #### 操作方法
 
@@ -1774,6 +1775,70 @@ function VisorTint() {
 
 :::caution[対応バージョン]
 `@xrift/world-components` 0.58.0 以降で使えます。
+:::
+
+---
+
+### useLanguage
+
+XRift で選ばれている言語を返すフックです。ワールドやアイテムの看板・説明文・画像・音声を、見ている人の言語に合わせて出し分けるときに使います。
+
+```tsx
+import { Text } from '@react-three/drei';
+import { type Language, useLanguage } from '@xrift/world-components';
+
+const WELCOME: Record<Language, string> = {
+  ja: 'ようこそ',
+  en: 'Welcome',
+  ko: '환영합니다',
+};
+
+function WelcomeSign() {
+  const language = useLanguage();
+  // 言語が増えたときに空にならないよう、訳が無ければ英語を出す
+  return <Text fontSize={0.3}>{WELCOME[language] ?? WELCOME.en}</Text>;
+}
+```
+
+#### 戻り値
+
+`Language` — `'ja' | 'en' | 'ko'`（日本語・英語・韓国語）。プレイヤーが言語を切り替えると再レンダーされます。
+
+ポータルや動画プレイヤーなど、`@xrift/world-components` のコンポーネントが出す文は自動で切り替わるので、このフックを使う必要はありません。
+
+#### 全員で共有する値には訳した文を入れない
+
+言語は**見ている人ごと**の設定で、同じインスタンスの中でも人によって違います。`useInstanceState` や `useWorldStorage` に訳した文を入れると、書き込んだ人の言語が全員に出てしまいます。共有するのは ID や状態の名前にして、表示するときに言語を選んでください。
+
+```tsx
+type Phase = 'waiting' | 'playing';
+
+const PHASE_LABEL: Record<Phase, Record<Language, string>> = {
+  waiting: { ja: '待機中', en: 'Waiting', ko: '대기 중' },
+  playing: { ja: 'プレイ中', en: 'Playing', ko: '플레이 중' },
+};
+
+const [phase, setPhase] = useInstanceState<Phase>('phase', 'waiting');
+const label = PHASE_LABEL[phase][language];
+```
+
+#### ローカルでの確認
+
+- **ワールド**: `DevEnvironment` のダッシュボード（右上の ☰ か Esc）の「言語」で切り替えられます。選んだ言語はリロードしても残ります
+- **アイテム**: アイテムテンプレートは `DevEnvironment` を使わないので、`dev.tsx` でアイテムを `XRiftProvider` で囲み、`language` を渡します（渡さなければ日本語です）
+
+```tsx
+<XRiftProvider baseUrl="/" language="en">
+  <Item />
+</XRiftProvider>
+```
+
+:::note[UIKit で韓国語を出すとき]
+`useDefaultFont` の日本語フォントにはハングルが入っていません。韓国語は `@react-three/drei` の `Text` で出してください。
+:::
+
+:::caution[対応バージョン]
+`@xrift/world-components` 0.80.0 以降で使えます。
 :::
 
 ---
