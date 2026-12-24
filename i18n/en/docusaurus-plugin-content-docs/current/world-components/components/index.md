@@ -896,6 +896,7 @@ Clipping distances configurable via the `camera` prop. Corresponds to the `world
 - **Guide UI**: Pointer lock state guidance UI
 - **Controls Help UI**: UI displaying control instructions (from 0.74.0, shown at the bottom right for 5 seconds, as in production)
 - **Dashboard and debug window (0.74.0+)**: Open the same dashboard as production with the ☰ button at the top right or Esc. Turn on the debug window under the developer settings to show FPS, geometry and texture counts, estimated VRAM, and position / movement state on the left of the screen (the setting survives reloads)
+- **Language switch (0.80.0+)**: "言語（Language）" in the dashboard switches the value `useLanguage` returns and the text of the components (survives reloads)
 
 #### Controls
 
@@ -1798,6 +1799,70 @@ It returns `'first-person'` in the following cases, even if the player has chose
 
 :::caution[Supported versions]
 Available in `@xrift/world-components` 0.58.0 and later.
+:::
+
+---
+
+### useLanguage
+
+A hook that returns the language selected in XRift. Use it to show signs, descriptions, images, and audio in your world or item in each viewer's language.
+
+```tsx
+import { Text } from '@react-three/drei';
+import { type Language, useLanguage } from '@xrift/world-components';
+
+const WELCOME: Record<Language, string> = {
+  ja: 'ようこそ',
+  en: 'Welcome',
+  ko: '환영합니다',
+};
+
+function WelcomeSign() {
+  const language = useLanguage();
+  // Fall back to English so the sign is never empty if a language is added later
+  return <Text fontSize={0.3}>{WELCOME[language] ?? WELCOME.en}</Text>;
+}
+```
+
+#### Return value
+
+`Language` — `'ja' | 'en' | 'ko'` (Japanese, English, Korean). Re-renders when the player switches languages.
+
+Text shown by the components in `@xrift/world-components`, such as portals and video players, switches automatically, so you don't need this hook for it.
+
+#### Don't put translated text in shared values
+
+The language is a **per-viewer** setting, and people in the same instance can use different languages. If you store translated text in `useInstanceState` or `useWorldStorage`, everyone sees the language of whoever wrote it. Share an ID or a state name instead, and pick the language when you display it.
+
+```tsx
+type Phase = 'waiting' | 'playing';
+
+const PHASE_LABEL: Record<Phase, Record<Language, string>> = {
+  waiting: { ja: '待機中', en: 'Waiting', ko: '대기 중' },
+  playing: { ja: 'プレイ中', en: 'Playing', ko: '플레이 중' },
+};
+
+const [phase, setPhase] = useInstanceState<Phase>('phase', 'waiting');
+const label = PHASE_LABEL[phase][language];
+```
+
+#### Checking locally
+
+- **Worlds**: Switch with "言語（Language）" in the `DevEnvironment` dashboard (the ☰ button at the top right, or Esc). Your choice survives reloads
+- **Items**: The item template doesn't use `DevEnvironment`, so wrap your item in `XRiftProvider` in `dev.tsx` and pass `language` (Japanese if omitted)
+
+```tsx
+<XRiftProvider baseUrl="/" language="en">
+  <Item />
+</XRiftProvider>
+```
+
+:::note[Showing Korean with UIKit]
+The Japanese font from `useDefaultFont` has no Hangul. Use `Text` from `@react-three/drei` for Korean.
+:::
+
+:::caution[Supported versions]
+Available in `@xrift/world-components` 0.80.0 and later.
 :::
 
 ---
