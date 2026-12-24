@@ -1,5 +1,13 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "build",
-  "installCommand": "npm install"
+  "installCommand": "npm install",
+  "redirects": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "xrift-docs.vercel.app" }],
+      "destination": "https://docs.xrift.net/$1",
+      "permanent": true
+    }
+  ]
 }
