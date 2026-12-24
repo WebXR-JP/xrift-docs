@@ -56,6 +56,7 @@ const sidebars: SidebarsConfig = {
       ],
     },
     'public-api/v1',
+    'public-api/mcp',
   ],
 };
 
