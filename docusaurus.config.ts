@@ -11,7 +11,7 @@ const config: Config = {
     v4: true,
   },
 
-  url: 'https://xrift-docs.vercel.app',
+  url: 'https://docs.xrift.net',
   baseUrl: '/',
 
   organizationName: 'WebXR-JP',
