@@ -874,6 +874,7 @@ createRoot(rootElement).render(
 - **操作説明UI**: 操作方法を表示するUI（0.74.0 以降は本番と同じく、右下に 5 秒だけ出す）
 - **ダッシュボード・デバッグウィンドウ（0.74.0 以降）**: 右上の ☰ か Esc で本番と同じダッシュボードを開ける。「開発向け設定」のデバッグウィンドウをオンにすると、画面の左に FPS・ジオメトリとテクスチャの数・VRAM の概算・位置や移動の状態を出す（切り替えはリロードしても残る）
 - **言語の切り替え（0.80.0 以降）**: ダッシュボードの「言語」で、`useLanguage` が返す値とコンポーネントの文を切り替える（リロードしても残る）
+- **ミュートの切り替え（0.81.0 以降）**: ダッシュボードの「ミュート」で、`useMutedUserIds` の一覧に自分を入れる／外す（リロードしても残る）
 
 #### 操作方法
 
@@ -1710,6 +1711,55 @@ function DistanceLine({ targetUser, getMovement, getLocalMovement }) {
 
 :::note[remoteUsers の更新タイミング]
 `remoteUsers` 配列はユーザーの参加/離脱時のみ更新されます。ユーザーの位置情報の変化では再レンダリングは発生しません。位置情報は常に `getMovement()` を使用して取得してください。
+:::
+
+---
+
+### useMutedUserIds
+
+マイクをミュートしている人の id の一覧を返すフックです。自分もほかの人も入ります。ミュート中の人の席に印を出す、全員がミュートしたら演出を始める、といった出し分けに使います。
+
+```tsx
+import { Text } from '@react-three/drei';
+import { useMutedUserIds, useUsers } from '@xrift/world-components';
+
+function MuteSign() {
+  const { localUser, remoteUsers } = useUsers();
+  const mutedUserIds = useMutedUserIds();
+
+  // 自分がミュートしているか
+  const isMuted = localUser !== null && mutedUserIds.has(localUser.id);
+  // ほかの人が全員ミュートしているか（ほかに誰もいないときも true になる）
+  const isQuiet = remoteUsers.every((user) => mutedUserIds.has(user.id));
+
+  return (
+    <Text fontSize={0.3}>
+      {isMuted ? 'ミュート中' : isQuiet ? 'みんな静かです' : 'おしゃべり中'}
+    </Text>
+  );
+}
+```
+
+#### 戻り値
+
+`ReadonlySet<string>` — ミュートしている人の id。[`useUsers`](#useusers) の `User.id` と同じ id です（自分は `localUser.id`）。
+
+誰かがミュートを切り替えると、このフックを使っているコンポーネントだけが再レンダーされます。
+
+#### 一覧に入る人・入らない人
+
+入るのは、マイクがオフの人です。名札にミュートの印が出ている人と同じです。次の人は入りません。
+
+- マイクがオンの人（黙っているだけの人も）
+- まだ状態がわからない人（音声につながる前など）
+- 見ている人が声の音量を 0 にしただけの人
+
+#### ローカルでの確認
+
+`DevEnvironment` のダッシュボード（右上の ☰ か Esc）の「ミュート」で、自分のミュートを切り替えられます。リロードしても残ります。開発環境にいるのは自分だけなので、ほかの人のミュートは確かめられません。
+
+:::caution[対応バージョン]
+`@xrift/world-components` 0.81.0 以降で使えます。
 :::
 
 ---
