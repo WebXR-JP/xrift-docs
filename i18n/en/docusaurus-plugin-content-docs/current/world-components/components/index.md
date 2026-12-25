@@ -897,6 +897,7 @@ Clipping distances configurable via the `camera` prop. Corresponds to the `world
 - **Controls Help UI**: UI displaying control instructions (from 0.74.0, shown at the bottom right for 5 seconds, as in production)
 - **Dashboard and debug window (0.74.0+)**: Open the same dashboard as production with the ☰ button at the top right or Esc. Turn on the debug window under the developer settings to show FPS, geometry and texture counts, estimated VRAM, and position / movement state on the left of the screen (the setting survives reloads)
 - **Language switch (0.80.0+)**: "言語（Language）" in the dashboard switches the value `useLanguage` returns and the text of the components (survives reloads)
+- **Mute switch (0.81.0+)**: "ミュート" (Mute) in the dashboard adds you to or removes you from the list `useMutedUserIds` returns (survives reloads)
 
 #### Controls
 
@@ -1734,6 +1735,55 @@ function DistanceLine({ targetUser, getMovement, getLocalMovement }) {
 
 :::note[remoteUsers Update Timing]
 The `remoteUsers` array is updated only when users join or leave. Changes in user positions do not trigger re-renders. Always use `getMovement()` to retrieve position information.
+:::
+
+---
+
+### useMutedUserIds
+
+A hook that returns the ids of everyone whose microphone is muted, including yourself. Use it to change what you show — for example, putting a mark on the seats of muted people, or starting an effect once everyone is muted.
+
+```tsx
+import { Text } from '@react-three/drei';
+import { useMutedUserIds, useUsers } from '@xrift/world-components';
+
+function MuteSign() {
+  const { localUser, remoteUsers } = useUsers();
+  const mutedUserIds = useMutedUserIds();
+
+  // Whether you are muted
+  const isMuted = localUser !== null && mutedUserIds.has(localUser.id);
+  // Whether everyone else is muted (also true when nobody else is here)
+  const isQuiet = remoteUsers.every((user) => mutedUserIds.has(user.id));
+
+  return (
+    <Text fontSize={0.3}>
+      {isMuted ? 'Muted' : isQuiet ? 'All quiet' : 'Chatting'}
+    </Text>
+  );
+}
+```
+
+#### Return value
+
+`ReadonlySet<string>` — The ids of muted people. They are the same ids as `User.id` from [`useUsers`](#useusers) (your own is `localUser.id`).
+
+When someone mutes or unmutes, only the components that use this hook re-render.
+
+#### Who is in the list
+
+The list contains people whose microphone is off, the same people who have the mute mark on their name tag. It does not contain:
+
+- People whose microphone is on, even if they are silent
+- People whose state is not known yet, such as before they connect to voice
+- People whose voice volume the viewer has only turned down to 0
+
+#### Checking locally
+
+Switch your own mute with "ミュート" (Mute) in the `DevEnvironment` dashboard (the ☰ button at the top right, or Esc). It survives reloads. You are the only person in the development environment, so you can't check other people's mute there.
+
+:::caution[Supported versions]
+Available in `@xrift/world-components` 0.81.0 and later.
 :::
 
 ---
