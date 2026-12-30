@@ -8,3 +8,7 @@
 - 英語: `i18n/en/docusaurus-plugin-content-docs/current/` 配下
 
 ドキュメントを追加・変更する際は、必ず両方の言語のファイルを更新すること。
+
+## API リファレンスの並び
+
+`world-components/components/index.md` の「コンポーネント」と「フック」は、それぞれアルファベット順に並べている（大文字と小文字は区別しない）。API を足すときは末尾ではなく、アルファベット順の位置に入れること。

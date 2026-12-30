@@ -8,31 +8,176 @@ A list of components, hooks, and constants provided by `@xrift/world-components`
 
 ## Components
 
-### Interactable
+### BillboardY
 
-Creates an object that can be clicked/interacted with.
+A component that makes its children follow the camera by rotating around the Y axis only. drei's `<Billboard>` rotates on all axes, while `BillboardY` rotates only on the Y axis, so "up" is preserved. Ideal for flames, particles, name plates, signboards, and similar objects.
+
+It is also displayed in the correct orientation inside a Mirror (Reflector).
 
 ```tsx
-import { Interactable } from '@xrift/world-components';
+import { BillboardY } from '@xrift/world-components'
 
-<Interactable id="my-button" onInteract={() => console.log('clicked!')}>
-  <mesh>
-    <boxGeometry args={[1, 1, 1]} />
-    <meshStandardMaterial color="hotpink" />
-  </mesh>
-</Interactable>
+function NamePlate() {
+  return (
+    <BillboardY position={[0, 2, 0]}>
+      <mesh>
+        <planeGeometry args={[2, 0.5]} />
+        <meshStandardMaterial color="#333" />
+      </mesh>
+    </BillboardY>
+  )
+}
+```
+
+#### Props
+
+Accepts the same props as `<group>` (`position`, `rotation`, `scale`, etc.).
+
+:::tip[Use as a hook]
+The `useBillboardY` hook applies the Y-axis billboard to any Object3D. See [useBillboardY](#usebillboardy) for details.
+:::
+
+---
+
+### DevEnvironment
+
+A component that provides a local development environment. Used in the world template's `dev.tsx`.
+
+:::caution[World-only]
+`DevEnvironment` is for local preview when running `npm run dev` in a world development project. Do not use it inside actual world content such as `World.tsx`. It is also not used for item development (the item template uses its own `dev.tsx`).
+:::
+
+Import `DevEnvironment` from the separate entry point `@xrift/world-components/dev` (0.75.0 or later; up to 0.74.x it is exported from `@xrift/world-components`). Import `/dev` only from `dev.tsx`, never from `World.tsx` or other code that goes into the production build. This keeps development-only code such as the VR emulator out of your world's production build.
+
+```tsx
+import { XRiftProvider } from '@xrift/world-components'
+import { DevEnvironment } from '@xrift/world-components/dev'
+import { World } from './World'
+import xriftConfig from '../xrift.json'
+
+createRoot(rootElement).render(
+  <StrictMode>
+    <XRiftProvider baseUrl="/">
+      <DevEnvironment
+        physicsConfig={xriftConfig.world?.physics}
+        camera={{ near: xriftConfig.world?.camera?.near, far: xriftConfig.world?.camera?.far }}
+      >
+        <World />
+      </DevEnvironment>
+    </XRiftProvider>
+  </StrictMode>
+)
 ```
 
 #### Props
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `id` | `string` | - | Unique identifier (Required) |
-| `onInteract` | `(id: string) => void` | - | Callback on interaction (receives the object ID) |
-| `interactionText` | `string` | - | Text displayed on hover |
-| `enabled` | `boolean` | `true` | Enable/disable interaction |
-| `type` | `'button'` | - | Object type |
-| `children` | `ReactNode` | - | Object to be interacted with (Required) |
+| `children` | `ReactNode` | - | World content (Required) |
+| `camera` | `{ position?: [x, y, z]; fov?: number; near?: number; far?: number }` | `{ fov: 50, near: 0.01, far: 1000 }` | Camera settings |
+| `moveSpeed` | `number` | `5.0` | Movement speed |
+| `shadows` | `boolean` | `true` | Enable/disable shadows |
+| `spawnPosition` | `[x, y, z]` | `[0.11, 1.6, 7.59]` | Spawn position |
+| `respawnThreshold` | `number` | `-10` | Y-coordinate threshold for respawn |
+| `physicsConfig` | `PhysicsConfig` | - | Physics settings |
+| `items` | `Record<string, ComponentType>` | - | Local item components to inject into `<Item itemId>` (itemId → component). Undeclared IDs load the production bundle via the `xriftDev()` proxy |
+| `worldStorageKey` | `string` | `'xrift-dev-world-storage'` | localStorage key where World Storage is saved (0.70.0+). Change it to separate worlds developed on the same localhost |
+
+#### CameraConfig
+
+Clipping distances configurable via the `camera` prop. Corresponds to the `world.camera` settings in `xrift.json`.
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `near` | `number` | `0.01` | Near clipping distance |
+| `far` | `number` | `1000` | Far clipping distance |
+
+#### PhysicsConfig
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `gravity` | `number` | `9.81` | Gravitational acceleration |
+| `allowInfiniteJump` | `boolean` | `true` | Allow infinite jumping |
+| `respawnThreshold` | `number` | `-10` | Respawn below this height (the `respawnThreshold` prop on `DevEnvironment` takes precedence) |
+
+#### Features
+
+- **First-Person Player**: Physics-based WASD movement, jumping, and respawning
+- **View Controls**: View manipulation via PointerLockControls
+- **Interaction**: Raycasting to INTERACTABLE layer + click interaction
+- **Grabbing (Grabbable)**: Raycasting to GRABBABLE layer + following the view and committing
+- **Sitting & Driving (Seat / Vehicle)**: Single-player seat system. Aim at a seat and click to sit; WASD becomes drive input while seated, Space to stand up
+- **Confirm & text input (0.69.0+)**: `useConfirm` and `TextInput` show the same screens as production (a 3D panel in front of you for confirm in VR; text input leaves VR first)
+- **World Storage (0.70.0+)**: `useWorldStorage` values are saved to localStorage and survive reloads. Limits and errors match production
+- **Mobile controls (0.71.0+)**: On touch devices (including DevTools device mode), shows the same virtual joystick and buttons (grab / release, interact, jump) as production. Drag on the screen to look around
+- **VR (0.67.0+)**: Enter VR with the "🥽 Enter VR" button at the top right (the "VR に入る" button at the bottom up to 0.73.x). On `localhost` an emulator lets you test without a headset. Controls match production (table below). Grabbing with the grip requires 0.68.0+
+- **Crosshair UI**: Center-screen crosshair (highlights on hit)
+- **Guide UI**: Pointer lock state guidance UI
+- **Controls Help UI**: UI displaying control instructions (from 0.74.0, shown at the bottom right for 5 seconds, as in production)
+- **Dashboard and debug window (0.74.0+)**: Open the same dashboard as production with the ☰ button at the top right or Esc. Turn on the debug window under the developer settings to show FPS, geometry and texture counts, estimated VRAM, and position / movement state on the left of the screen (the setting survives reloads)
+- **Language switch (0.80.0+)**: "言語（Language）" in the dashboard switches the value `useLanguage` returns and the text of the components (survives reloads)
+- **Mute switch (0.81.0+)**: "ミュート" (Mute) in the dashboard adds you to or removes you from the list `useMutedUserIds` returns (survives reloads)
+
+#### Controls
+
+| Input | Description |
+|-------|-------------|
+| Click | Start pointer lock / Interact / Sit on seats |
+| WASD / Arrow Keys | Movement (driving while seated) |
+| Space / E | Jump (stand up while seated) |
+| G | Grab / Place where it is (`Grabbable` targets) |
+| Click (while grabbing) | Use the held object (`onUseStart` / `onUseEnd`; does not interact) |
+| ESC | Release pointer lock (keeps holding while grabbing). When not locked, opens / closes the dashboard (0.74.0+) |
+
+| VR input | Description |
+|----------|-------------|
+| Left stick | Movement (driving while seated) |
+| Right stick | Turn in 45° steps |
+| A | Jump (stand up while seated) |
+| Trigger (pinch with hands) | Interact / Sit on seats ("use" on the hand holding an object) |
+| Grip | Grab / release to place (0.68.0+) |
+
+:::note[Prerequisites]
+Installation of `@react-three/rapier` (`^2.0.0`) is required (optional peerDependency).
+:::
+
+---
+
+### EntryLogBoard
+
+Displays a log of user join/leave events in the instance.
+
+```tsx
+import { EntryLogBoard } from '@xrift/world-components';
+
+<EntryLogBoard
+  position={[3, 1.5, -2]}
+  rotation={[0, -0.5, 0]}
+  maxEntries={10}
+/>
+```
+
+#### Props
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `stateNamespace` | `string` | - | Instance state key (for multi-board identification) |
+| `maxEntries` | `number` | - | Maximum display entries |
+| `formatTimestamp` | `(timestampMs: number) => string` | - | Timestamp format function (receives epoch ms) |
+| `displayNameFallback` | `string` | - | Fallback when display name is unavailable |
+| `labels` | `Partial<Labels>` | - | Customize labels (join, leave) |
+| `colors` | `Partial<Colors>` | - | Customize colors (join, leave, background, text) |
+| `position` | `[number, number, number]` | `[0, 0, 0]` | Board position |
+| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Board rotation |
+| `scale` | `number` | `1` | Overall scale |
+| `onJoin` | `(entry: LogEntry) => void` | - | Join event callback |
+| `onLeave` | `(entry: LogEntry) => void` | - | Leave event callback |
+
+:::note[Internally Used Hook]
+`EntryLogBoard` writes your own join entry locally, syncs logs via `useInstanceState`
+with server-clock (`useServerClock`) timestamps, and uses `useInstanceEvent` to receive
+`user-left` events.
+:::
 
 ---
 
@@ -206,6 +351,260 @@ Omitting `onMove` and `sync` are available in `@xrift/world-components` 0.61.0 a
 
 ---
 
+### Interactable
+
+Creates an object that can be clicked/interacted with.
+
+```tsx
+import { Interactable } from '@xrift/world-components';
+
+<Interactable id="my-button" onInteract={() => console.log('clicked!')}>
+  <mesh>
+    <boxGeometry args={[1, 1, 1]} />
+    <meshStandardMaterial color="hotpink" />
+  </mesh>
+</Interactable>
+```
+
+#### Props
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `id` | `string` | - | Unique identifier (Required) |
+| `onInteract` | `(id: string) => void` | - | Callback on interaction (receives the object ID) |
+| `interactionText` | `string` | - | Text displayed on hover |
+| `enabled` | `boolean` | `true` | Enable/disable interaction |
+| `type` | `'button'` | - | Object type |
+| `children` | `ReactNode` | - | Object to be interacted with (Required) |
+
+---
+
+### Item
+
+Places a user-created item in the world from the start. The item body is loaded by the platform (xrift-frontend in production, `DevEnvironment` during local development).
+
+```tsx
+import { Item } from '@xrift/world-components'
+
+function MyWorld() {
+  return (
+    <>
+      <Item placementId="lamp-left" itemId="2a69ded4-d913-4359-8c1f-eac83a982b0c" position={[2, 0, -3]} />
+      <Item
+        placementId="lamp-right"
+        itemId="2a69ded4-d913-4359-8c1f-eac83a982b0c"
+        position={[-2, 0, -3]}
+        rotation={[0, Math.PI / 2, 0]}
+        scale={1.5}
+      />
+    </>
+  )
+}
+```
+
+#### Props
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `placementId` | `string` | - | ID of this placement (Required). Unique within the world. `itemId` says *what* to place, `placementId` says *which placement*. Exposed to the item as `useItem().id` and used as a key for shared state, so keep it stable when moving the item |
+| `itemId` | `string` | - | ID of the item to place (Required) |
+| `position` | `[number, number, number]` | `[0, 0, 0]` | Position |
+| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Rotation (radians) |
+| `scale` | `number` | `1` | Scale |
+
+:::warning[Declaration in xrift.json required]
+Also list the item ID in [`world.items`](../../guides/configuration.md#items) of `xrift.json`. IDs that are not declared are not loaded in production, and a placeholder box (`Item: not declared in xrift.json`) is shown instead. You can only declare items you created or added to your library.
+
+A missing declaration is caught in two places. During local development (`xriftDev()`), an undeclared ID shows the same placeholder box as production. On `xrift upload`, the built bundle is scanned for `<Item itemId>` and compared with the declaration; if any ID is missing, the upload stops with an error before anything is sent.
+:::
+
+:::tip[How to find the Item ID]
+The item ID is the UUID in the My Items or marketplace URL. For example, in `https://app.xrift.net/marketplace/2a69ded4-d913-4359-8c1f-eac83a982b0c`, the item ID is `2a69ded4-...`.
+:::
+
+#### Behavior during local development
+
+With `npm run dev`, `DevEnvironment` loads the same bundle as production. Add `xriftDev()` from `@xrift/sdk/vite` to `vite.config.ts` and make sure you have run `xrift login` (the dev server attaches the CLI token when querying the API; the token never reaches the browser).
+
+```ts
+// vite.config.ts
+import { xriftDev } from '@xrift/sdk/vite'
+
+export default defineConfig({
+  plugins: [react(), xriftDev(), federation({ /* ... */ })],
+})
+```
+
+During local development, an ID that is not listed in `world.items` of `xrift.json` shows the same "not declared" placeholder box as production. Add it to `xrift.json` and reload the page; no dev-server restart is needed.
+
+When developing an item and a world together, or before uploading the item, pass local components via the `items` prop of `DevEnvironment`. These IDs must be declared in `world.items` as well (otherwise the same placeholder box is shown).
+
+```tsx
+import { Item as MyLamp } from '../../my-lamp/src/Item'
+
+<DevEnvironment items={{ '2a69ded4-d913-4359-8c1f-eac83a982b0c': MyLamp }}>
+  <World />
+</DevEnvironment>
+```
+
+:::note[Placer as seen from the item]
+`useItem().placedBy` is `null` for items placed with `<Item>` (they are part of the world and nobody placed them).
+:::
+
+---
+
+### LiveVideoPlayer
+
+A video player that supports live streaming playback such as HLS/DASH. While having similar UI controls to `VideoPlayer`, it is optimized for live streaming.
+
+```tsx
+import { LiveVideoPlayer } from '@xrift/world-components';
+
+<LiveVideoPlayer
+  id="my-live"
+  url="https://example.com/live/stream.m3u8"
+  position={[0, 2, -5]}
+  width={4}
+/>
+```
+
+#### Props
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `id` | `string` | - | Unique ID for the screen (Required) |
+| `position` | `[number, number, number]` | `[0, 2, -5]` | Position of the screen |
+| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Rotation of the screen |
+| `width` | `number` | `4` | Width of the screen (Height is automatically calculated at 16:9) |
+| `url` | `string` | - | Stream URL (HLS/DASH supported) |
+| `playing` | `boolean` | `false` | Initial playback state |
+| `volume` | `number` | `1` | Initial volume (0-1) |
+| `sync` | `'global' \| 'local'` | `'global'` | Sync mode |
+
+#### Features
+
+- **URL Input Button**: Clicking the 🔗 icon displays a URL input overlay, allowing dynamic switching of the stream source.
+- **Play/Pause Button**: Toggle playback state with the ▶/|| icon.
+- **Volume Bar**: Adjusts from 0-100% in increments of 10. Displays mute status with 🔈/🔇 icons.
+- **VR Support**: Supports VR controller operation using `Interactable`.
+
+:::note[Difference from VideoPlayer]
+Since `LiveVideoPlayer` is designed for live streaming, it does not have a progress bar (seek function). Please use `VideoPlayer` for playing recorded videos.
+:::
+
+---
+
+### Mirror
+
+Creates a real-time reflective surface.
+
+```tsx
+import { Mirror } from '@xrift/world-components';
+
+<Mirror position={[0, 1, -5]} />
+```
+
+#### Props
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `position` | `[number, number, number]` | `[0, 0, 0]` | Mirror position |
+| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Mirror rotation |
+| `size` | `[number, number]` | - | Mirror size [width, height] |
+| `color` | `number` | `0xcccccc` | Reflection color |
+| `textureResolution` | `number` | `512` | Reflection texture resolution (auto-adjusted by size ratio) |
+| `lodDistance` | `number` | `10` | Distance in meters to switch to envMap-based pseudo-mirror |
+
+---
+
+### Portal
+
+A component that displays a portal for moving to another world or instance. It consists of a swirl shader effect, the destination thumbnail and world name (plus instance name and user count when an instance is specified), particles, glow, and a clickable pedestal.
+
+Specify the destination with either `worldId` or `instanceId`, never both. **Use `worldId` by default.** Clicking the pedestal shows a confirmation modal (useConfirm) and then moves the user.
+
+- `worldId`: Moves to a joinable instance of that world. The platform picks the instance: an open public instance if one exists, otherwise a newly created one.
+- `instanceId`: Moves directly to the given instance. **Only for XRift Plus persistent instances.** A regular instance is deleted 5 minutes after everyone leaves, so a portal pointing at one by ID loses its destination.
+
+Aiming at the portal (around the thumbnail) and interacting opens the destination world's details in the dashboard, where the player can pick an instance to join. With `instanceId`, it opens that instance's world. Nothing needs to be set up in the world. Guests cannot interact with it.
+
+```tsx
+import { Portal } from '@xrift/world-components'
+
+function MyWorld() {
+  return (
+    <Portal
+      worldId="7d3f0a2b-5c4e-4b8a-9f1d-6e2c8b4a0d35"
+      position={[5, 0, 0]}
+      rotation={[0, Math.PI / 2, 0]}
+    />
+  )
+}
+```
+
+#### Props
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `worldId` | `string` | - | ID of the destination world. Specify either this or `instanceId`, not both |
+| `instanceId` | `string` | - | ID of the destination instance. **Persistent instances only.** Specify either this or `worldId`, not both |
+| `position` | `[number, number, number]` | `[0, 0, 0]` | Position of the portal |
+| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Rotation of the portal |
+| `disabled` | `boolean` | `false` | Disable portal navigation |
+
+:::tip[How to find the World ID]
+The world ID is the UUID in the world page URL. For example, in `https://app.xrift.net/world/7d3f0a2b-5c4e-4b8a-9f1d-6e2c8b4a0d35`, the world ID is `7d3f0a2b-5c4e-4b8a-9f1d-6e2c8b4a0d35`. Instance IDs can likewise be read from `https://app.xrift.net/instance/<ID>`.
+:::
+
+:::warning[Instance lifetime]
+An instance exists only while people are in it, and is deleted automatically 5 minutes after everyone leaves. Opening the URL of a deleted instance shows "This instance has been deleted" and points the visitor to the world page. The only instances that stay are XRift Plus persistent instances, so use `instanceId` only for those.
+:::
+
+:::note[Internally Used Hooks]
+`Portal` fetches the destination with `useWorld` when `worldId` is given and with `useInstance` when `instanceId` is given. Navigation goes through `navigateToWorld` / `navigateToInstance` from `useInstanceContext`.
+:::
+
+`worldId` is available in `@xrift/world-components` **0.63.0 and later**. Opening the world details by interacting requires 0.65.0 or later (0.66.0 or later for `instanceId`).
+
+---
+
+### ScreenShareDisplay
+
+Displays the screen sharing video as a screen in the 3D space. It retrieves video and status from `ScreenShareContext`.
+
+```tsx
+import { ScreenShareDisplay } from '@xrift/world-components';
+
+<ScreenShareDisplay id="screen-1" position={[0, 2, -5]} />
+```
+
+#### Props
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `id` | `string` | - | Unique ID for the screen (Required) |
+| `position` | `[number, number, number]` | `[0, 0, 0]` | Position of the screen |
+| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Rotation of the screen |
+| `width` | `number` | `4` | Width of the screen (Height is automatically calculated at 16:9) |
+| `targetFps` | `number` | - | Texture update FPS limit for low-spec devices (unlimited when omitted) |
+| `placeholderImageUrl` | `string` | - | URL of a placeholder image shown while no screen is being shared |
+
+:::tip[Maintaining Aspect Ratio]
+The aspect ratio of the video is automatically maintained. Video other than 16:9 will be displayed correctly with black bars.
+:::
+
+:::tip[Placeholder Image]
+When `placeholderImageUrl` is specified, the image is displayed on the screen while no screen is being shared. The image is fitted inside the screen (contain), and if loading fails, the display falls back to the background color and guide text.
+
+Since the image is loaded as a WebGL texture, specify an image URL that allows CORS (images uploaded to xrift work as-is).
+:::
+
+:::note[Limitations]
+Only one screen can be shared per world. While it is possible to place multiple `ScreenShareDisplay` components, they will all display the same screen.
+:::
+
+---
+
 ### Seat
 
 A wrapper component that declares an object as "sittable". Like `Interactable`, it makes the wrapped object explicitly opt in. When a player sits, their view, pose, and body orientation follow the seat; they stand up with **Space** (the A button in VR).
@@ -371,269 +770,24 @@ While another player is seated, the seat behaves as `enabled={false}` and shows 
 
 ---
 
-### Vehicle
+### Skybox
 
-A rideable vehicle. Put `Seat`s inside it and mark one with `driver` to make it drivable.
-
-**`Vehicle` owns the transform.** You write only *how you want it to move*, in `onDrive`; the syncing is handled for you.
-
-- On the driver's client: it moves by what `onDrive` writes, and that pose is what gets synced
-- On everyone else's client: `onDrive` is not called; the arriving pose is applied instead
-
-The whole body moves, so **empty passenger seats end up in the right place too**, and exactly one pose is synced per vehicle.
+Creates a gradient sky background.
 
 ```tsx
-import { Seat, Vehicle } from '@xrift/world-components';
+import { Skybox } from '@xrift/world-components';
 
-const SPEED = 3;       // m/s
-const TURN_RATE = 1.8; // rad/s
-
-function Cart() {
-  return (
-    <Vehicle
-      id="cart-1"
-      position={[0, 0, -5]}
-      onDrive={(input, delta, vehicle) => {
-        // drive along the body's forward axis, so a slope is followed automatically
-        vehicle.translateZ(-input.forward * SPEED * delta);
-        // turn relative to where it is already facing
-        vehicle.rotateY(-input.right * TURN_RATE * delta);
-      }}
-    >
-      {/* the body, in the vehicle's local coordinates */}
-      <mesh position={[0, 0.25, 0]}>
-        <boxGeometry args={[1.2, 0.3, 2]} />
-        <meshStandardMaterial color="tomato" />
-      </mesh>
-
-      {/* the driver seat */}
-      <Seat id="cart-1-driver" driver position={[0, 0.45, -0.35]} exitOffset={{ forward: 0, right: -1.2 }}>
-        <mesh><boxGeometry args={[0.5, 0.1, 0.5]} /><meshStandardMaterial color="steelblue" /></mesh>
-      </Seat>
-
-      {/* a passenger seat - cannot drive, but moves with the body */}
-      <Seat id="cart-1-back" position={[0, 0.45, 0.55]} exitOffset={{ forward: 0, right: 1.2 }}>
-        <mesh><boxGeometry args={[0.5, 0.1, 0.5]} /><meshStandardMaterial color="seagreen" /></mesh>
-      </Seat>
-    </Vehicle>
-  );
-}
-```
-
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `id` | `string` | - | Unique identifier for the vehicle (required) |
-| `onDrive` | `(input: SeatControlInput, delta: number, vehicle: THREE.Group) => void` | - | Moves the vehicle. Called every frame **only while you are in the driver seat** |
-
-Group properties such as `position` and `rotation` can be passed directly.
-
-#### vehicle (the third argument to onDrive)
-
-The three.js `Group` itself. Writing to it moves the vehicle:
-
-- `vehicle.rotateY(rad)` — turn
-- `vehicle.translateZ(-distance)` — drive toward **the body's own forward**, so slopes work for free
-- `vehicle.quaternion` — set it directly for slopes, banking, even loops
-
-:::tip[Let translateZ handle slopes]
-Adding to `position.x` / `position.z` by a heading angle throws the tilt away, so the vehicle floats above or sinks into a slope. `translateZ` moves along the body's forward axis, so following a slope comes for free.
-:::
-
-:::caution[Do not drive it from props]
-`position` and `rotation` set where it **starts**. After that the transform belongs to `Vehicle` (`onDrive` on the driver's client, the arriving pose on everyone else's). Passing a changing value to `position` fights whichever one is in charge.
-:::
-
-:::note[driver only means something inside a Vehicle]
-On a `Seat` outside one, `driver` is ignored and the seat behaves as an ordinary chair (with a console warning during development).
-:::
-
-:::note[Where it was parked is remembered]
-The position after the driver gets off is kept for the instance, so someone who joins later sees the vehicle where it was left rather than back at its starting position.
-:::
-
-:::note[0.52.0 and later]
-`Vehicle` and `Seat`'s `driver` require `@xrift/world-components` 0.52.0 or later.
-:::
-
----
-
-### Mirror
-
-Creates a real-time reflective surface.
-
-```tsx
-import { Mirror } from '@xrift/world-components';
-
-<Mirror position={[0, 1, -5]} />
+<Skybox topColor={0x87ceeb} bottomColor={0xffffff} />
 ```
 
 #### Props
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `position` | `[number, number, number]` | `[0, 0, 0]` | Mirror position |
-| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Mirror rotation |
-| `size` | `[number, number]` | - | Mirror size [width, height] |
-| `color` | `number` | `0xcccccc` | Reflection color |
-| `textureResolution` | `number` | `512` | Reflection texture resolution (auto-adjusted by size ratio) |
-| `lodDistance` | `number` | `10` | Distance in meters to switch to envMap-based pseudo-mirror |
-
----
-
-### VideoScreen
-
-Creates a screen that plays synchronized video.
-
-```tsx
-import { VideoScreen } from '@xrift/world-components';
-
-<VideoScreen
-  id="bg-video"
-  url="https://example.com/video.mp4"
-  scale={[4, 2.25]}
-/>
-```
-
-#### Props
-
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `id` | `string` | - | Unique screen ID (Required) |
-| `position` | `[number, number, number]` | `[0, 0, 0]` | Screen position |
-| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Screen rotation |
-| `scale` | `[number, number]` | - | Screen size [width, height] |
-| `url` | `string` | - | Video URL |
-| `playing` | `boolean` | `true` | Playing state |
-| `currentTime` | `number` | - | Playback position in seconds |
-| `sync` | `'global' \| 'local'` | `'global'` | Sync mode |
-| `muted` | `boolean` | `false` | Muted state |
-| `volume` | `number` | `1` | Volume (0-1) |
-
-:::tip[Difference from VideoPlayer]
-`VideoScreen` is a simple screen without UI controls. Use `VideoPlayer` if you need play/pause buttons or a progress bar.
-:::
-
----
-
-### VideoPlayer
-
-A video player with UI controls based on `VideoScreen`. It features VR-compatible control UIs such as play/pause buttons, progress bar, and volume bar.
-
-```tsx
-import { VideoPlayer } from '@xrift/world-components';
-
-<VideoPlayer
-  id="my-video"
-  url="https://example.com/video.mp4"
-  position={[0, 2, -5]}
-  width={4}
-/>
-```
-
-#### Props
-
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `id` | `string` | - | Unique ID for the screen (Required) |
-| `position` | `[number, number, number]` | `[0, 2, -5]` | Position of the screen |
-| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Rotation of the screen |
-| `width` | `number` | `4` | Width of the screen (Height is automatically calculated at 16:9) |
-| `url` | `string` | - | URL of the video (optional) |
-| `playing` | `boolean` | `true` | Initial playback state |
-| `volume` | `number` | `1` | Initial volume (0-1) |
-| `sync` | `'global' \| 'local'` | `'global'` | Sync mode |
-
-#### Features
-
-- **URL Input Button**: Clicking the 🔗 icon displays a URL input overlay, allowing dynamic switching of the video source.
-- **Play/Pause Button**: Toggle playback state with the ▶/|| icon.
-- **Progress Bar**: A progress bar divided into 20 segments. Click to return to the beginning of the video.
-- **Volume Bar**: Adjusts from 0-100% in increments of 10. Displays mute status with 🔈/🔇 icons.
-- **VR Support**: Supports VR controller operation using `Interactable`.
-
-:::tip[Sync Mode]
-You can select the sync mode with the `sync` property:
-- `'global'`: Synchronize playback state across all users (Default)
-- `'local'`: Each user controls playback independently
-:::
-
----
-
-### LiveVideoPlayer
-
-A video player that supports live streaming playback such as HLS/DASH. While having similar UI controls to `VideoPlayer`, it is optimized for live streaming.
-
-```tsx
-import { LiveVideoPlayer } from '@xrift/world-components';
-
-<LiveVideoPlayer
-  id="my-live"
-  url="https://example.com/live/stream.m3u8"
-  position={[0, 2, -5]}
-  width={4}
-/>
-```
-
-#### Props
-
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `id` | `string` | - | Unique ID for the screen (Required) |
-| `position` | `[number, number, number]` | `[0, 2, -5]` | Position of the screen |
-| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Rotation of the screen |
-| `width` | `number` | `4` | Width of the screen (Height is automatically calculated at 16:9) |
-| `url` | `string` | - | Stream URL (HLS/DASH supported) |
-| `playing` | `boolean` | `false` | Initial playback state |
-| `volume` | `number` | `1` | Initial volume (0-1) |
-| `sync` | `'global' \| 'local'` | `'global'` | Sync mode |
-
-#### Features
-
-- **URL Input Button**: Clicking the 🔗 icon displays a URL input overlay, allowing dynamic switching of the stream source.
-- **Play/Pause Button**: Toggle playback state with the ▶/|| icon.
-- **Volume Bar**: Adjusts from 0-100% in increments of 10. Displays mute status with 🔈/🔇 icons.
-- **VR Support**: Supports VR controller operation using `Interactable`.
-
-:::note[Difference from VideoPlayer]
-Since `LiveVideoPlayer` is designed for live streaming, it does not have a progress bar (seek function). Please use `VideoPlayer` for playing recorded videos.
-:::
-
----
-
-### ScreenShareDisplay
-
-Displays the screen sharing video as a screen in the 3D space. It retrieves video and status from `ScreenShareContext`.
-
-```tsx
-import { ScreenShareDisplay } from '@xrift/world-components';
-
-<ScreenShareDisplay id="screen-1" position={[0, 2, -5]} />
-```
-
-#### Props
-
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `id` | `string` | - | Unique ID for the screen (Required) |
-| `position` | `[number, number, number]` | `[0, 0, 0]` | Position of the screen |
-| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Rotation of the screen |
-| `width` | `number` | `4` | Width of the screen (Height is automatically calculated at 16:9) |
-| `targetFps` | `number` | - | Texture update FPS limit for low-spec devices (unlimited when omitted) |
-| `placeholderImageUrl` | `string` | - | URL of a placeholder image shown while no screen is being shared |
-
-:::tip[Maintaining Aspect Ratio]
-The aspect ratio of the video is automatically maintained. Video other than 16:9 will be displayed correctly with black bars.
-:::
-
-:::tip[Placeholder Image]
-When `placeholderImageUrl` is specified, the image is displayed on the screen while no screen is being shared. The image is fitted inside the screen (contain), and if loading fails, the display falls back to the background color and guide text.
-
-Since the image is loaded as a WebGL texture, specify an image URL that allows CORS (images uploaded to xrift work as-is).
-:::
-
-:::note[Limitations]
-Only one screen can be shared per world. While it is possible to place multiple `ScreenShareDisplay` components, they will all display the same screen.
-:::
+| `topColor` | `number` | `0x87ceeb` | Top color |
+| `bottomColor` | `number` | `0xffffff` | Bottom color |
+| `offset` | `number` | `0` | Gradient start position |
+| `exponent` | `number` | `1` | Gradient range |
 
 ---
 
@@ -667,61 +821,6 @@ In the development environment, the spawn position and direction are visualized 
 
 :::note[Multiple SpawnPoints]
 If multiple `SpawnPoint` components are placed, the one set last takes effect.
-:::
-
----
-
-### TextInput
-
-A component that enables text input in 3D space. You can customize the appearance freely using the children method.
-
-```tsx
-import { TextInput } from '@xrift/world-components';
-
-<TextInput
-  id="my-input"
-  value={inputValue}
-  onSubmit={handleSubmit}
-  placeholder="Enter text..."
->
-  <mesh>
-    <boxGeometry args={[1, 0.5, 0.1]} />
-    <meshStandardMaterial color="#333" />
-  </mesh>
-</TextInput>
-```
-
-#### Props
-
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `id` | `string` | - | Unique ID for the input field (Required) |
-| `children` | `ReactNode` | - | 3D object (Appearance) (Required) |
-| `placeholder` | `string` | - | Placeholder text |
-| `maxLength` | `number` | - | Maximum number of characters |
-| `value` | `string` | - | Current value |
-| `onSubmit` | `(value: string) => void` | - | Callback on input completion |
-| `interactionText` | `string` | `'Click to enter'` | Text to display on interaction |
-| `disabled` | `boolean` | `false` | Whether to disable input |
-
-#### Mechanism
-
-The `TextInput` component operates with the following architecture:
-
-1. **TextInput**: Displays the 3D object passed as children as a clickable input field.
-2. **Overlay Input**: Upon clicking, a 2D text input UI is displayed as an overlay to accept actual input.
-3. **XRiftContext Integration**: world-components requests the overlay display via XRiftContext.
-
-:::tip[Customizing Appearance]
-By passing any 3D object to `children`, you can freely customize the appearance of the input field. You can achieve button-like designs or looks that match the world's atmosphere.
-:::
-
-:::note[Related Context/Hook]
-The platform side uses the following APIs to implement TextInput behavior:
-- `TextInputContext`
-- `useTextInputContext`
-- `TextInputContextValue`
-- `TextInputRequest`
 :::
 
 ---
@@ -820,253 +919,144 @@ export const MyWorld = () => {
 
 ---
 
-### DevEnvironment
+### TextInput
 
-A component that provides a local development environment. Used in the world template's `dev.tsx`.
-
-:::caution[World-only]
-`DevEnvironment` is for local preview when running `npm run dev` in a world development project. Do not use it inside actual world content such as `World.tsx`. It is also not used for item development (the item template uses its own `dev.tsx`).
-:::
-
-Import `DevEnvironment` from the separate entry point `@xrift/world-components/dev` (0.75.0 or later; up to 0.74.x it is exported from `@xrift/world-components`). Import `/dev` only from `dev.tsx`, never from `World.tsx` or other code that goes into the production build. This keeps development-only code such as the VR emulator out of your world's production build.
+A component that enables text input in 3D space. You can customize the appearance freely using the children method.
 
 ```tsx
-import { XRiftProvider } from '@xrift/world-components'
-import { DevEnvironment } from '@xrift/world-components/dev'
-import { World } from './World'
-import xriftConfig from '../xrift.json'
+import { TextInput } from '@xrift/world-components';
 
-createRoot(rootElement).render(
-  <StrictMode>
-    <XRiftProvider baseUrl="/">
-      <DevEnvironment
-        physicsConfig={xriftConfig.world?.physics}
-        camera={{ near: xriftConfig.world?.camera?.near, far: xriftConfig.world?.camera?.far }}
-      >
-        <World />
-      </DevEnvironment>
-    </XRiftProvider>
-  </StrictMode>
-)
+<TextInput
+  id="my-input"
+  value={inputValue}
+  onSubmit={handleSubmit}
+  placeholder="Enter text..."
+>
+  <mesh>
+    <boxGeometry args={[1, 0.5, 0.1]} />
+    <meshStandardMaterial color="#333" />
+  </mesh>
+</TextInput>
 ```
 
 #### Props
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `children` | `ReactNode` | - | World content (Required) |
-| `camera` | `{ position?: [x, y, z]; fov?: number; near?: number; far?: number }` | `{ fov: 50, near: 0.01, far: 1000 }` | Camera settings |
-| `moveSpeed` | `number` | `5.0` | Movement speed |
-| `shadows` | `boolean` | `true` | Enable/disable shadows |
-| `spawnPosition` | `[x, y, z]` | `[0.11, 1.6, 7.59]` | Spawn position |
-| `respawnThreshold` | `number` | `-10` | Y-coordinate threshold for respawn |
-| `physicsConfig` | `PhysicsConfig` | - | Physics settings |
-| `items` | `Record<string, ComponentType>` | - | Local item components to inject into `<Item itemId>` (itemId → component). Undeclared IDs load the production bundle via the `xriftDev()` proxy |
-| `worldStorageKey` | `string` | `'xrift-dev-world-storage'` | localStorage key where World Storage is saved (0.70.0+). Change it to separate worlds developed on the same localhost |
+| `id` | `string` | - | Unique ID for the input field (Required) |
+| `children` | `ReactNode` | - | 3D object (Appearance) (Required) |
+| `placeholder` | `string` | - | Placeholder text |
+| `maxLength` | `number` | - | Maximum number of characters |
+| `value` | `string` | - | Current value |
+| `onSubmit` | `(value: string) => void` | - | Callback on input completion |
+| `interactionText` | `string` | `'Click to enter'` | Text to display on interaction |
+| `disabled` | `boolean` | `false` | Whether to disable input |
 
-#### CameraConfig
+#### Mechanism
 
-Clipping distances configurable via the `camera` prop. Corresponds to the `world.camera` settings in `xrift.json`.
+The `TextInput` component operates with the following architecture:
 
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `near` | `number` | `0.01` | Near clipping distance |
-| `far` | `number` | `1000` | Far clipping distance |
+1. **TextInput**: Displays the 3D object passed as children as a clickable input field.
+2. **Overlay Input**: Upon clicking, a 2D text input UI is displayed as an overlay to accept actual input.
+3. **XRiftContext Integration**: world-components requests the overlay display via XRiftContext.
 
-#### PhysicsConfig
+:::tip[Customizing Appearance]
+By passing any 3D object to `children`, you can freely customize the appearance of the input field. You can achieve button-like designs or looks that match the world's atmosphere.
+:::
 
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `gravity` | `number` | `9.81` | Gravitational acceleration |
-| `allowInfiniteJump` | `boolean` | `true` | Allow infinite jumping |
-| `respawnThreshold` | `number` | `-10` | Respawn below this height (the `respawnThreshold` prop on `DevEnvironment` takes precedence) |
-
-#### Features
-
-- **First-Person Player**: Physics-based WASD movement, jumping, and respawning
-- **View Controls**: View manipulation via PointerLockControls
-- **Interaction**: Raycasting to INTERACTABLE layer + click interaction
-- **Grabbing (Grabbable)**: Raycasting to GRABBABLE layer + following the view and committing
-- **Sitting & Driving (Seat / Vehicle)**: Single-player seat system. Aim at a seat and click to sit; WASD becomes drive input while seated, Space to stand up
-- **Confirm & text input (0.69.0+)**: `useConfirm` and `TextInput` show the same screens as production (a 3D panel in front of you for confirm in VR; text input leaves VR first)
-- **World Storage (0.70.0+)**: `useWorldStorage` values are saved to localStorage and survive reloads. Limits and errors match production
-- **Mobile controls (0.71.0+)**: On touch devices (including DevTools device mode), shows the same virtual joystick and buttons (grab / release, interact, jump) as production. Drag on the screen to look around
-- **VR (0.67.0+)**: Enter VR with the "🥽 Enter VR" button at the top right (the "VR に入る" button at the bottom up to 0.73.x). On `localhost` an emulator lets you test without a headset. Controls match production (table below). Grabbing with the grip requires 0.68.0+
-- **Crosshair UI**: Center-screen crosshair (highlights on hit)
-- **Guide UI**: Pointer lock state guidance UI
-- **Controls Help UI**: UI displaying control instructions (from 0.74.0, shown at the bottom right for 5 seconds, as in production)
-- **Dashboard and debug window (0.74.0+)**: Open the same dashboard as production with the ☰ button at the top right or Esc. Turn on the debug window under the developer settings to show FPS, geometry and texture counts, estimated VRAM, and position / movement state on the left of the screen (the setting survives reloads)
-- **Language switch (0.80.0+)**: "言語（Language）" in the dashboard switches the value `useLanguage` returns and the text of the components (survives reloads)
-- **Mute switch (0.81.0+)**: "ミュート" (Mute) in the dashboard adds you to or removes you from the list `useMutedUserIds` returns (survives reloads)
-
-#### Controls
-
-| Input | Description |
-|-------|-------------|
-| Click | Start pointer lock / Interact / Sit on seats |
-| WASD / Arrow Keys | Movement (driving while seated) |
-| Space / E | Jump (stand up while seated) |
-| G | Grab / Place where it is (`Grabbable` targets) |
-| Click (while grabbing) | Use the held object (`onUseStart` / `onUseEnd`; does not interact) |
-| ESC | Release pointer lock (keeps holding while grabbing). When not locked, opens / closes the dashboard (0.74.0+) |
-
-| VR input | Description |
-|----------|-------------|
-| Left stick | Movement (driving while seated) |
-| Right stick | Turn in 45° steps |
-| A | Jump (stand up while seated) |
-| Trigger (pinch with hands) | Interact / Sit on seats ("use" on the hand holding an object) |
-| Grip | Grab / release to place (0.68.0+) |
-
-:::note[Prerequisites]
-Installation of `@react-three/rapier` (`^2.0.0`) is required (optional peerDependency).
+:::note[Related Context/Hook]
+The platform side uses the following APIs to implement TextInput behavior:
+- `TextInputContext`
+- `useTextInputContext`
+- `TextInputContextValue`
+- `TextInputRequest`
 :::
 
 ---
 
-### Portal
+### Vehicle
 
-A component that displays a portal for moving to another world or instance. It consists of a swirl shader effect, the destination thumbnail and world name (plus instance name and user count when an instance is specified), particles, glow, and a clickable pedestal.
+A rideable vehicle. Put `Seat`s inside it and mark one with `driver` to make it drivable.
 
-Specify the destination with either `worldId` or `instanceId`, never both. **Use `worldId` by default.** Clicking the pedestal shows a confirmation modal (useConfirm) and then moves the user.
+**`Vehicle` owns the transform.** You write only *how you want it to move*, in `onDrive`; the syncing is handled for you.
 
-- `worldId`: Moves to a joinable instance of that world. The platform picks the instance: an open public instance if one exists, otherwise a newly created one.
-- `instanceId`: Moves directly to the given instance. **Only for XRift Plus persistent instances.** A regular instance is deleted 5 minutes after everyone leaves, so a portal pointing at one by ID loses its destination.
+- On the driver's client: it moves by what `onDrive` writes, and that pose is what gets synced
+- On everyone else's client: `onDrive` is not called; the arriving pose is applied instead
 
-Aiming at the portal (around the thumbnail) and interacting opens the destination world's details in the dashboard, where the player can pick an instance to join. With `instanceId`, it opens that instance's world. Nothing needs to be set up in the world. Guests cannot interact with it.
+The whole body moves, so **empty passenger seats end up in the right place too**, and exactly one pose is synced per vehicle.
 
 ```tsx
-import { Portal } from '@xrift/world-components'
+import { Seat, Vehicle } from '@xrift/world-components';
 
-function MyWorld() {
+const SPEED = 3;       // m/s
+const TURN_RATE = 1.8; // rad/s
+
+function Cart() {
   return (
-    <Portal
-      worldId="7d3f0a2b-5c4e-4b8a-9f1d-6e2c8b4a0d35"
-      position={[5, 0, 0]}
-      rotation={[0, Math.PI / 2, 0]}
-    />
-  )
+    <Vehicle
+      id="cart-1"
+      position={[0, 0, -5]}
+      onDrive={(input, delta, vehicle) => {
+        // drive along the body's forward axis, so a slope is followed automatically
+        vehicle.translateZ(-input.forward * SPEED * delta);
+        // turn relative to where it is already facing
+        vehicle.rotateY(-input.right * TURN_RATE * delta);
+      }}
+    >
+      {/* the body, in the vehicle's local coordinates */}
+      <mesh position={[0, 0.25, 0]}>
+        <boxGeometry args={[1.2, 0.3, 2]} />
+        <meshStandardMaterial color="tomato" />
+      </mesh>
+
+      {/* the driver seat */}
+      <Seat id="cart-1-driver" driver position={[0, 0.45, -0.35]} exitOffset={{ forward: 0, right: -1.2 }}>
+        <mesh><boxGeometry args={[0.5, 0.1, 0.5]} /><meshStandardMaterial color="steelblue" /></mesh>
+      </Seat>
+
+      {/* a passenger seat - cannot drive, but moves with the body */}
+      <Seat id="cart-1-back" position={[0, 0.45, 0.55]} exitOffset={{ forward: 0, right: 1.2 }}>
+        <mesh><boxGeometry args={[0.5, 0.1, 0.5]} /><meshStandardMaterial color="seagreen" /></mesh>
+      </Seat>
+    </Vehicle>
+  );
 }
 ```
 
-#### Props
-
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `worldId` | `string` | - | ID of the destination world. Specify either this or `instanceId`, not both |
-| `instanceId` | `string` | - | ID of the destination instance. **Persistent instances only.** Specify either this or `worldId`, not both |
-| `position` | `[number, number, number]` | `[0, 0, 0]` | Position of the portal |
-| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Rotation of the portal |
-| `disabled` | `boolean` | `false` | Disable portal navigation |
+| `id` | `string` | - | Unique identifier for the vehicle (required) |
+| `onDrive` | `(input: SeatControlInput, delta: number, vehicle: THREE.Group) => void` | - | Moves the vehicle. Called every frame **only while you are in the driver seat** |
 
-:::tip[How to find the World ID]
-The world ID is the UUID in the world page URL. For example, in `https://app.xrift.net/world/7d3f0a2b-5c4e-4b8a-9f1d-6e2c8b4a0d35`, the world ID is `7d3f0a2b-5c4e-4b8a-9f1d-6e2c8b4a0d35`. Instance IDs can likewise be read from `https://app.xrift.net/instance/<ID>`.
+Group properties such as `position` and `rotation` can be passed directly.
+
+#### vehicle (the third argument to onDrive)
+
+The three.js `Group` itself. Writing to it moves the vehicle:
+
+- `vehicle.rotateY(rad)` — turn
+- `vehicle.translateZ(-distance)` — drive toward **the body's own forward**, so slopes work for free
+- `vehicle.quaternion` — set it directly for slopes, banking, even loops
+
+:::tip[Let translateZ handle slopes]
+Adding to `position.x` / `position.z` by a heading angle throws the tilt away, so the vehicle floats above or sinks into a slope. `translateZ` moves along the body's forward axis, so following a slope comes for free.
 :::
 
-:::warning[Instance lifetime]
-An instance exists only while people are in it, and is deleted automatically 5 minutes after everyone leaves. Opening the URL of a deleted instance shows "This instance has been deleted" and points the visitor to the world page. The only instances that stay are XRift Plus persistent instances, so use `instanceId` only for those.
+:::caution[Do not drive it from props]
+`position` and `rotation` set where it **starts**. After that the transform belongs to `Vehicle` (`onDrive` on the driver's client, the arriving pose on everyone else's). Passing a changing value to `position` fights whichever one is in charge.
 :::
 
-:::note[Internally Used Hooks]
-`Portal` fetches the destination with `useWorld` when `worldId` is given and with `useInstance` when `instanceId` is given. Navigation goes through `navigateToWorld` / `navigateToInstance` from `useInstanceContext`.
+:::note[driver only means something inside a Vehicle]
+On a `Seat` outside one, `driver` is ignored and the seat behaves as an ordinary chair (with a console warning during development).
 :::
 
-`worldId` is available in `@xrift/world-components` **0.63.0 and later**. Opening the world details by interacting requires 0.65.0 or later (0.66.0 or later for `instanceId`).
-
----
-
-### Item
-
-Places a user-created item in the world from the start. The item body is loaded by the platform (xrift-frontend in production, `DevEnvironment` during local development).
-
-```tsx
-import { Item } from '@xrift/world-components'
-
-function MyWorld() {
-  return (
-    <>
-      <Item placementId="lamp-left" itemId="2a69ded4-d913-4359-8c1f-eac83a982b0c" position={[2, 0, -3]} />
-      <Item
-        placementId="lamp-right"
-        itemId="2a69ded4-d913-4359-8c1f-eac83a982b0c"
-        position={[-2, 0, -3]}
-        rotation={[0, Math.PI / 2, 0]}
-        scale={1.5}
-      />
-    </>
-  )
-}
-```
-
-#### Props
-
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `placementId` | `string` | - | ID of this placement (Required). Unique within the world. `itemId` says *what* to place, `placementId` says *which placement*. Exposed to the item as `useItem().id` and used as a key for shared state, so keep it stable when moving the item |
-| `itemId` | `string` | - | ID of the item to place (Required) |
-| `position` | `[number, number, number]` | `[0, 0, 0]` | Position |
-| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Rotation (radians) |
-| `scale` | `number` | `1` | Scale |
-
-:::warning[Declaration in xrift.json required]
-Also list the item ID in [`world.items`](../../guides/configuration.md#items) of `xrift.json`. IDs that are not declared are not loaded in production, and a placeholder box (`Item: not declared in xrift.json`) is shown instead. You can only declare items you created or added to your library.
-
-A missing declaration is caught in two places. During local development (`xriftDev()`), an undeclared ID shows the same placeholder box as production. On `xrift upload`, the built bundle is scanned for `<Item itemId>` and compared with the declaration; if any ID is missing, the upload stops with an error before anything is sent.
+:::note[Where it was parked is remembered]
+The position after the driver gets off is kept for the instance, so someone who joins later sees the vehicle where it was left rather than back at its starting position.
 :::
 
-:::tip[How to find the Item ID]
-The item ID is the UUID in the My Items or marketplace URL. For example, in `https://app.xrift.net/marketplace/2a69ded4-d913-4359-8c1f-eac83a982b0c`, the item ID is `2a69ded4-...`.
+:::note[0.52.0 and later]
+`Vehicle` and `Seat`'s `driver` require `@xrift/world-components` 0.52.0 or later.
 :::
-
-#### Behavior during local development
-
-With `npm run dev`, `DevEnvironment` loads the same bundle as production. Add `xriftDev()` from `@xrift/sdk/vite` to `vite.config.ts` and make sure you have run `xrift login` (the dev server attaches the CLI token when querying the API; the token never reaches the browser).
-
-```ts
-// vite.config.ts
-import { xriftDev } from '@xrift/sdk/vite'
-
-export default defineConfig({
-  plugins: [react(), xriftDev(), federation({ /* ... */ })],
-})
-```
-
-During local development, an ID that is not listed in `world.items` of `xrift.json` shows the same "not declared" placeholder box as production. Add it to `xrift.json` and reload the page; no dev-server restart is needed.
-
-When developing an item and a world together, or before uploading the item, pass local components via the `items` prop of `DevEnvironment`. These IDs must be declared in `world.items` as well (otherwise the same placeholder box is shown).
-
-```tsx
-import { Item as MyLamp } from '../../my-lamp/src/Item'
-
-<DevEnvironment items={{ '2a69ded4-d913-4359-8c1f-eac83a982b0c': MyLamp }}>
-  <World />
-</DevEnvironment>
-```
-
-:::note[Placer as seen from the item]
-`useItem().placedBy` is `null` for items placed with `<Item>` (they are part of the world and nobody placed them).
-:::
-
----
-
-### Skybox
-
-Creates a gradient sky background.
-
-```tsx
-import { Skybox } from '@xrift/world-components';
-
-<Skybox topColor={0x87ceeb} bottomColor={0xffffff} />
-```
-
-#### Props
-
-| Prop | Type | Default | Description |
-|------|------|---------|-------------|
-| `topColor` | `number` | `0x87ceeb` | Top color |
-| `bottomColor` | `number` | `0xffffff` | Bottom color |
-| `offset` | `number` | `0` | Gradient start position |
-| `exponent` | `number` | `1` | Gradient range |
 
 ---
 
@@ -1106,48 +1096,18 @@ import { Video180Sphere } from '@xrift/world-components';
 
 ---
 
-### BillboardY
+### VideoPlayer
 
-A component that makes its children follow the camera by rotating around the Y axis only. drei's `<Billboard>` rotates on all axes, while `BillboardY` rotates only on the Y axis, so "up" is preserved. Ideal for flames, particles, name plates, signboards, and similar objects.
-
-It is also displayed in the correct orientation inside a Mirror (Reflector).
+A video player with UI controls based on `VideoScreen`. It features VR-compatible control UIs such as play/pause buttons, progress bar, and volume bar.
 
 ```tsx
-import { BillboardY } from '@xrift/world-components'
+import { VideoPlayer } from '@xrift/world-components';
 
-function NamePlate() {
-  return (
-    <BillboardY position={[0, 2, 0]}>
-      <mesh>
-        <planeGeometry args={[2, 0.5]} />
-        <meshStandardMaterial color="#333" />
-      </mesh>
-    </BillboardY>
-  )
-}
-```
-
-#### Props
-
-Accepts the same props as `<group>` (`position`, `rotation`, `scale`, etc.).
-
-:::tip[Use as a hook]
-The `useBillboardY` hook applies the Y-axis billboard to any Object3D. See [useBillboardY](#usebillboardy) for details.
-:::
-
----
-
-### EntryLogBoard
-
-Displays a log of user join/leave events in the instance.
-
-```tsx
-import { EntryLogBoard } from '@xrift/world-components';
-
-<EntryLogBoard
-  position={[3, 1.5, -2]}
-  rotation={[0, -0.5, 0]}
-  maxEntries={10}
+<VideoPlayer
+  id="my-video"
+  url="https://example.com/video.mp4"
+  position={[0, 2, -5]}
+  width={4}
 />
 ```
 
@@ -1155,43 +1115,340 @@ import { EntryLogBoard } from '@xrift/world-components';
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `stateNamespace` | `string` | - | Instance state key (for multi-board identification) |
-| `maxEntries` | `number` | - | Maximum display entries |
-| `formatTimestamp` | `(timestampMs: number) => string` | - | Timestamp format function (receives epoch ms) |
-| `displayNameFallback` | `string` | - | Fallback when display name is unavailable |
-| `labels` | `Partial<Labels>` | - | Customize labels (join, leave) |
-| `colors` | `Partial<Colors>` | - | Customize colors (join, leave, background, text) |
-| `position` | `[number, number, number]` | `[0, 0, 0]` | Board position |
-| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Board rotation |
-| `scale` | `number` | `1` | Overall scale |
-| `onJoin` | `(entry: LogEntry) => void` | - | Join event callback |
-| `onLeave` | `(entry: LogEntry) => void` | - | Leave event callback |
+| `id` | `string` | - | Unique ID for the screen (Required) |
+| `position` | `[number, number, number]` | `[0, 2, -5]` | Position of the screen |
+| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Rotation of the screen |
+| `width` | `number` | `4` | Width of the screen (Height is automatically calculated at 16:9) |
+| `url` | `string` | - | URL of the video (optional) |
+| `playing` | `boolean` | `true` | Initial playback state |
+| `volume` | `number` | `1` | Initial volume (0-1) |
+| `sync` | `'global' \| 'local'` | `'global'` | Sync mode |
 
-:::note[Internally Used Hook]
-`EntryLogBoard` writes your own join entry locally, syncs logs via `useInstanceState`
-with server-clock (`useServerClock`) timestamps, and uses `useInstanceEvent` to receive
-`user-left` events.
+#### Features
+
+- **URL Input Button**: Clicking the 🔗 icon displays a URL input overlay, allowing dynamic switching of the video source.
+- **Play/Pause Button**: Toggle playback state with the ▶/|| icon.
+- **Progress Bar**: A progress bar divided into 20 segments. Click to return to the beginning of the video.
+- **Volume Bar**: Adjusts from 0-100% in increments of 10. Displays mute status with 🔈/🔇 icons.
+- **VR Support**: Supports VR controller operation using `Interactable`.
+
+:::tip[Sync Mode]
+You can select the sync mode with the `sync` property:
+- `'global'`: Synchronize playback state across all users (Default)
+- `'local'`: Each user controls playback independently
+:::
+
+---
+
+### VideoScreen
+
+Creates a screen that plays synchronized video.
+
+```tsx
+import { VideoScreen } from '@xrift/world-components';
+
+<VideoScreen
+  id="bg-video"
+  url="https://example.com/video.mp4"
+  scale={[4, 2.25]}
+/>
+```
+
+#### Props
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `id` | `string` | - | Unique screen ID (Required) |
+| `position` | `[number, number, number]` | `[0, 0, 0]` | Screen position |
+| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Screen rotation |
+| `scale` | `[number, number]` | - | Screen size [width, height] |
+| `url` | `string` | - | Video URL |
+| `playing` | `boolean` | `true` | Playing state |
+| `currentTime` | `number` | - | Playback position in seconds |
+| `sync` | `'global' \| 'local'` | `'global'` | Sync mode |
+| `muted` | `boolean` | `false` | Muted state |
+| `volume` | `number` | `1` | Volume (0-1) |
+
+:::tip[Difference from VideoPlayer]
+`VideoScreen` is a simple screen without UI controls. Use `VideoPlayer` if you need play/pause buttons or a progress bar.
 :::
 
 ---
 
 ## Hooks
 
-### useInstanceState
+### useBillboardY
 
-Synchronizes state across all users in the instance. It has the same interface as React's `useState`.
+A hook that rotates the target Object3D toward the camera around the Y axis only, every frame. It is used inside the `BillboardY` component, and you can use it directly when you want to apply it to any Object3D.
+
+It uses the `onBeforeRender` of a sentinel Mesh internally, so the correct rotation is also applied for the virtualCamera of a Mirror (Reflector).
 
 ```tsx
-import { useInstanceState } from '@xrift/world-components';
+import { useBillboardY } from '@xrift/world-components'
+import type { Group } from 'three'
 
-function Counter() {
-  const [count, setCount] = useInstanceState('counter', 0);
+function CustomBillboard() {
+  const ref = useBillboardY<Group>()
 
   return (
-    <mesh onClick={() => setCount(count + 1)}>
-      {/* count is synchronized across all users */}
+    <group ref={ref}>
+      <mesh>
+        <planeGeometry args={[1, 1.5]} />
+        <meshBasicMaterial map={fireTexture} />
+      </mesh>
+    </group>
+  )
+}
+```
+
+#### Return Value
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `ref` | `RefObject<T>` | A ref to attach to the target Object3D |
+
+#### Related
+
+- `BillboardY` component: this hook wrapped in a `<group>`
+- `getBillboardYRotation(cameraWorldPos, targetWorldPos)`: a pure function that calculates the rotation angle (for manual calculation, e.g. with InstancedMesh)
+
+---
+
+### useConfirm
+
+A hook for displaying a confirmation modal to the user. Use it to ask for confirmation before important actions such as world navigation.
+
+```tsx
+import { useConfirm } from '@xrift/world-components';
+
+function MyComponent() {
+  const { requestConfirm } = useConfirm();
+
+  const handleAction = async () => {
+    const ok = await requestConfirm({ message: 'Move to another world?' });
+    if (ok) {
+      // Proceed with the action
+    }
+  };
+}
+```
+
+#### Returns
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `requestConfirm` | `(options: ConfirmOptions) => Promise<boolean>` | Display a confirmation modal and return the result |
+
+#### ConfirmOptions
+
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| `message` | `string` | Yes | Message displayed to the user |
+| `title` | `string` | No | Dialog title |
+| `confirmLabel` | `string` | No | Label for the confirm button |
+| `cancelLabel` | `string` | No | Label for the cancel button |
+
+#### Usage Example
+
+##### Confirm before navigating to an external site
+
+```tsx
+import { useConfirm, Interactable } from '@xrift/world-components'
+
+function ExternalLink() {
+  const { requestConfirm } = useConfirm()
+
+  const handleClick = async () => {
+    const ok = await requestConfirm({
+      title: 'Navigate to external site',
+      message: 'You are about to leave this world. Continue?',
+      confirmLabel: 'Go',
+      cancelLabel: 'Cancel',
+    })
+    if (ok) {
+      window.open('https://example.com', '_blank')
+    }
+  }
+
+  return (
+    <Interactable id="external-link" onInteract={handleClick}>
+      <mesh>
+        <boxGeometry args={[1, 1, 0.2]} />
+        <meshStandardMaterial color="cyan" />
+      </mesh>
+    </Interactable>
+  )
+}
+```
+
+:::tip[iOS Safari Popup Blocker Workaround]
+On mobile browsers like iPhone, `window.open` and external site navigation are blocked unless triggered by a user gesture. By using `useConfirm` to display a confirmation dialog, you create a user-gesture event chain that allows navigation to proceed without being blocked.
+:::
+
+:::note[Relationship with Portal component]
+The `Portal` component internally uses `useConfirm`. When using Portal, you don't need to call `useConfirm` directly.
+:::
+
+---
+
+### useDefaultFont
+
+A hook that loads multilingual MSDF fonts for UIKit (`@pmndrs/uikit`). When loading completes, the fonts are also registered as uikit global properties, so `fontFamily="ja"` works without passing `fontFamilies` to `Container` explicitly.
+
+```tsx
+import { useDefaultFont } from '@xrift/world-components'
+import type { FontLocale } from '@xrift/world-components'
+
+const FONT_LOCALES: FontLocale[] = ['ja']
+
+function MyUIComponent() {
+  const fontFamilies = useDefaultFont(FONT_LOCALES)
+
+  return (
+    <Container fontFamilies={fontFamilies}>
+      <Text fontFamily="ja">こんにちは</Text>
+    </Container>
+  )
+}
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `locales` | `FontLocale[]` | Array of font locales to load |
+
+#### Return Value
+
+`FontFamilies | undefined`: returns `FontFamilies` after loading completes, and `undefined` while loading.
+
+#### FontLocale
+
+```typescript
+type FontLocale = 'ja'
+```
+
+:::tip[Global registration]
+The fonts are fetched automatically when the module loads and registered globally in uikit with `setGlobalProperties`. So `fontFamily="ja"` works without passing `fontFamilies` to `Container`. If you pass them explicitly, you don't need to handle `undefined` while loading.
+:::
+
+---
+
+### useFileInput
+
+A hook for displaying a file picker dialog. Allows opening a browser file picker (with drag & drop overlay UI) triggered by clicking a 3D object.
+
+```tsx
+import { useFileInput } from '@xrift/world-components';
+
+function MyComponent() {
+  const { requestFileInput } = useFileInput();
+
+  const handleClick = () => {
+    requestFileInput({
+      id: 'avatar-upload',
+      accept: '.vrm',
+      maxSize: 30 * 1024 * 1024,
+      onSelect: (files) => console.log('Selected:', files),
+    });
+  };
+}
+```
+
+#### Return Value
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `requestFileInput` | `(request: FileInputRequest) => void` | Display the file picker dialog |
+
+#### FileInputRequest
+
+| Property | Type | Required | Description |
+|----------|------|----------|-------------|
+| `id` | `string` | Yes | Unique identifier for the input |
+| `accept` | `string` | No | Accepted file types (e.g. `'.vrm'`, `'image/*'`) |
+| `multiple` | `boolean` | No | Allow multiple file selection |
+| `maxSize` | `number` | No | Maximum file size in bytes |
+| `onSelect` | `(files: File[]) => void` | Yes | Callback when files are selected |
+| `onCancel` | `() => void` | No | Callback when cancelled |
+| `onError` | `(error: FileInputError) => void` | No | Callback on error |
+
+#### FileInputError
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `type` | `'file_too_large' \| 'invalid_type'` | Error type |
+| `message` | `string` | Error message |
+
+#### Usage Examples
+
+##### VRM File Upload
+
+```tsx
+import { useFileInput, Interactable } from '@xrift/world-components'
+import { useState } from 'react'
+
+function AvatarUploader() {
+  const { requestFileInput } = useFileInput()
+  const [fileName, setFileName] = useState('')
+
+  const handleClick = () => {
+    requestFileInput({
+      id: 'avatar-upload',
+      accept: '.vrm',
+      maxSize: 30 * 1024 * 1024, // 30MB
+      onSelect: (files) => {
+        setFileName(files[0].name)
+        // Upload file...
+      },
+      onError: (error) => {
+        console.error(error.message)
+      },
+    })
+  }
+
+  return (
+    <Interactable id="upload-button" onInteract={handleClick} interactionText="Change Avatar">
+      <mesh>
+        <boxGeometry args={[1, 0.5, 0.1]} />
+        <meshStandardMaterial color="#7b2d8b" />
+      </mesh>
+    </Interactable>
+  )
+}
+```
+
+:::tip[Drag & Drop Support]
+The file picker overlay also supports drag & drop. Users can either click to browse for files or drag files onto the drop zone.
+:::
+
+:::note[Behavior During VR Sessions]
+When a file input is requested during a VR session, the VR session is automatically ended before the file picker is displayed.
+:::
+
+---
+
+### useInstance
+
+A hook that provides instance information retrieval and navigation with confirmation. It internally uses `useConfirm` to display a confirmation modal before navigation.
+
+:::warning[Only persistent instances can be referenced by a fixed ID]
+An instance is deleted automatically 5 minutes after everyone leaves, so hard-coding a regular instance's ID in your world soon points at nothing. Only XRift Plus persistent instances keep a stable ID. To send users to a world instead, use `Portal` with `worldId`, or `navigateToWorld` from `useInstanceContext`.
+:::
+
+```tsx
+import { useInstance } from '@xrift/world-components'
+
+function MyComponent() {
+  const { info, navigateWithConfirm } = useInstance('target-instance-id')
+
+  if (!info) return null
+
+  return (
+    <mesh onClick={navigateWithConfirm}>
+      {/* Instance name: {info.name} */}
     </mesh>
-  );
+  )
 }
 ```
 
@@ -1199,12 +1456,71 @@ function Counter() {
 
 | Argument | Type | Description |
 |-----|------|-------------|
-| `key` | `string` | Unique identifier for the state |
-| `initialValue` | `T` | Initial value |
+| `instanceId` | `string` | ID of the instance to retrieve |
 
 #### Return Value
 
-`[value: T, setValue: (newValue: T) => void]` - Same format as useState
+| Property | Type | Description |
+|----------|------|-------------|
+| `info` | `InstanceInfo \| null` | Instance information (null before fetching) |
+| `navigateWithConfirm` | `() => Promise<void>` | Navigate to instance with confirmation modal |
+
+#### InstanceInfo Type
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | `string` | Instance ID |
+| `name` | `string` | Instance name |
+| `description` | `string \| null` | Description |
+| `currentUsers` | `number` | Current number of users |
+| `maxCapacity` | `number` | Maximum capacity |
+| `isPublic` | `boolean` | Whether it is public |
+| `allowGuests` | `boolean` | Whether guests are allowed |
+| `owner` | `{ id, displayName, userIconUrl? }` | Owner information (optional) |
+| `world` | `WorldInfo` | Information about the world it belongs to |
+
+---
+
+### useInstanceContext
+
+A hook that returns the Context for fetching instance information and navigating to a world or instance. `Portal` and `useInstance` use it internally. It does not show a confirmation modal, so combine it with `useConfirm` when you want to ask before moving.
+
+```tsx
+import { useInstanceContext, useConfirm, Interactable } from '@xrift/world-components'
+
+function WorldGate() {
+  const { navigateToWorld } = useInstanceContext()
+  const { requestConfirm } = useConfirm()
+
+  const handleEnter = async () => {
+    const ok = await requestConfirm({ message: 'Move to the hub world?' })
+    if (ok) await navigateToWorld('7d3f0a2b-5c4e-4b8a-9f1d-6e2c8b4a0d35')
+  }
+
+  return (
+    <Interactable id="world-gate" onInteract={handleEnter}>
+      <mesh>
+        <torusGeometry />
+        <meshStandardMaterial color="purple" />
+      </mesh>
+    </Interactable>
+  )
+}
+```
+
+#### Return Value
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `navigateToWorld` | `(worldId: string) => void \| Promise<void>` | Moves to the given world. The platform picks the instance (joins an open public instance, or creates a new one). Use this for portal destinations by default. Rejects on failure such as a full instance or rate limiting |
+| `navigateToInstance` | `(instanceId: string) => void \| Promise<void>` | Moves to the given instance. **Persistent instances only.** Rejects on failure |
+| `getInstanceInfo` | `(instanceId: string) => Promise<InstanceInfo>` | Fetches instance information |
+
+:::note[Behavior in the development environment]
+In `DevEnvironment` the default implementation is used: it logs to the console and does not navigate. Verify actual navigation on XRift.
+:::
+
+`navigateToWorld` is available in `@xrift/world-components` **0.63.0 and later**.
 
 ---
 
@@ -1321,6 +1637,285 @@ function JoinLeaveNotifier() {
 :::note[Behavior in Development Environment]
 The development environment (`DevEnvironment`) has no other participants, so custom events you send are not delivered anywhere (as in production, they are not delivered to the sender either). Check the receiving side in production by entering the same instance from two tabs.
 :::
+
+---
+
+### useInstanceState
+
+Synchronizes state across all users in the instance. It has the same interface as React's `useState`.
+
+```tsx
+import { useInstanceState } from '@xrift/world-components';
+
+function Counter() {
+  const [count, setCount] = useInstanceState('counter', 0);
+
+  return (
+    <mesh onClick={() => setCount(count + 1)}>
+      {/* count is synchronized across all users */}
+    </mesh>
+  );
+}
+```
+
+#### Arguments
+
+| Argument | Type | Description |
+|-----|------|-------------|
+| `key` | `string` | Unique identifier for the state |
+| `initialValue` | `T` | Initial value |
+
+#### Return Value
+
+`[value: T, setValue: (newValue: T) => void]` - Same format as useState
+
+---
+
+### useItem
+
+A hook that retrieves the unique ID of a placed item and information about who placed it. Even when the same item is placed multiple times, each placement returns a different ID.
+
+```tsx
+import { useItem } from '@xrift/world-components';
+
+function MyItem() {
+  const { id, placedBy } = useItem();
+  // id is unique per placement
+  // placedBy is the user who placed this item (null if it cannot be determined)
+}
+```
+
+#### Returns
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `id` | `string` | Unique ID of the placed object (UUID) |
+| `placedBy` | `ItemPlacer \| null` | The user who placed the item. During preview (before placement) this is the local user. `null` when the placer cannot be determined (e.g. the item comes from the persistent scene) |
+
+#### ItemPlacer
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `id` | `string` | The placer's userId. Confirmed by the server and always present |
+| `displayName` | `string \| null` | Display name. `null` when the profile cannot be resolved, e.g. because the placer has left the instance |
+| `avatarUrl` | `string \| null` | Avatar image URL. `null` when it cannot be resolved |
+| `isLocalUser` | `boolean` | Whether the item was placed by the local user |
+
+**Note:** `useItem` can only be used within an `ItemProvider`. Calling it outside the provider will throw an error. The platform automatically provides the `ItemProvider`, so item developers do not need to set up the provider themselves.
+
+:::tip[Identify the placer by id]
+`placedBy.id` is a userId confirmed by the backend, so it cannot be spoofed by clients. To restrict an action to the placer, check `isLocalUser` or compare `id`. `displayName` / `avatarUrl` are resolved from the participants currently in the instance, so they become `null` once the placer leaves. Use them for display only, never for authorization.
+:::
+
+`placedBy` is available in `@xrift/world-components` **0.49.0 and later**.
+
+##### Item only the placer can operate
+
+```tsx
+import { useCallback } from 'react';
+import { Interactable, useItem, useInstanceState } from '@xrift/world-components';
+
+function PlacerOnlyCounter() {
+  const { id, placedBy } = useItem();
+  const [count, setCount] = useInstanceState(`count-${id}`, 0);
+
+  const handleReset = useCallback(() => {
+    // Only the placer can reset
+    if (!placedBy?.isLocalUser) return;
+    setCount(0);
+  }, [placedBy, setCount]);
+
+  return (
+    <Interactable id={`reset-${id}`} onInteract={handleReset}>
+      <mesh>
+        <boxGeometry args={[0.5, 0.5, 0.5]} />
+        <meshStandardMaterial color={placedBy?.isLocalUser ? 'orange' : 'gray'} />
+      </mesh>
+    </Interactable>
+  );
+}
+```
+
+##### Showing the placer's name
+
+```tsx
+import { Text } from '@react-three/drei';
+import { useItem } from '@xrift/world-components';
+
+function OwnerLabel() {
+  const { placedBy } = useItem();
+  // Provide a fallback for when the display name cannot be resolved (e.g. the placer has left)
+  const label = placedBy?.displayName ?? '(unknown user)';
+
+  return (
+    <Text position={[0, 1.2, 0]} fontSize={0.1} anchorX="center">
+      {`Placed by: ${label}`}
+    </Text>
+  );
+}
+```
+
+##### Per-placement state management
+
+```tsx
+import { useItem, useInstanceState } from '@xrift/world-components';
+
+function VotingBox() {
+  const { id } = useItem();
+  const [votes, setVotes] = useInstanceState(`votes-${id}`, 0);
+
+  return (
+    <Interactable id={`vote-${id}`} onInteract={() => setVotes(votes + 1)}>
+      <mesh>
+        <boxGeometry args={[1, 1, 0.2]} />
+        <meshStandardMaterial color="green" />
+      </mesh>
+    </Interactable>
+  );
+}
+```
+
+---
+
+### useLanguage
+
+A hook that returns the language selected in XRift. Use it to show signs, descriptions, images, and audio in your world or item in each viewer's language.
+
+```tsx
+import { Text } from '@react-three/drei';
+import { type Language, useLanguage } from '@xrift/world-components';
+
+const WELCOME: Record<Language, string> = {
+  ja: 'ようこそ',
+  en: 'Welcome',
+  ko: '환영합니다',
+};
+
+function WelcomeSign() {
+  const language = useLanguage();
+  // Fall back to English so the sign is never empty if a language is added later
+  return <Text fontSize={0.3}>{WELCOME[language] ?? WELCOME.en}</Text>;
+}
+```
+
+#### Return value
+
+`Language` — `'ja' | 'en' | 'ko'` (Japanese, English, Korean). Re-renders when the player switches languages.
+
+Text shown by the components in `@xrift/world-components`, such as portals and video players, switches automatically, so you don't need this hook for it.
+
+#### Don't put translated text in shared values
+
+The language is a **per-viewer** setting, and people in the same instance can use different languages. If you store translated text in `useInstanceState` or `useWorldStorage`, everyone sees the language of whoever wrote it. Share an ID or a state name instead, and pick the language when you display it.
+
+```tsx
+type Phase = 'waiting' | 'playing';
+
+const PHASE_LABEL: Record<Phase, Record<Language, string>> = {
+  waiting: { ja: '待機中', en: 'Waiting', ko: '대기 중' },
+  playing: { ja: 'プレイ中', en: 'Playing', ko: '플레이 중' },
+};
+
+const [phase, setPhase] = useInstanceState<Phase>('phase', 'waiting');
+const label = PHASE_LABEL[phase][language];
+```
+
+#### Checking locally
+
+- **Worlds**: Switch with "言語（Language）" in the `DevEnvironment` dashboard (the ☰ button at the top right, or Esc). Your choice survives reloads
+- **Items**: The item template doesn't use `DevEnvironment`, so wrap your item in `XRiftProvider` in `dev.tsx` and pass `language` (Japanese if omitted)
+
+```tsx
+<XRiftProvider baseUrl="/" language="en">
+  <Item />
+</XRiftProvider>
+```
+
+:::note[Showing Korean with UIKit]
+The Japanese font from `useDefaultFont` has no Hangul. Use `Text` from `@react-three/drei` for Korean.
+:::
+
+:::caution[Supported versions]
+Available in `@xrift/world-components` 0.80.0 and later.
+:::
+
+---
+
+### useMutedUserIds
+
+A hook that returns the ids of everyone whose microphone is muted, including yourself. Use it to change what you show — for example, putting a mark on the seats of muted people, or starting an effect once everyone is muted.
+
+```tsx
+import { Text } from '@react-three/drei';
+import { useMutedUserIds, useUsers } from '@xrift/world-components';
+
+function MuteSign() {
+  const { localUser, remoteUsers } = useUsers();
+  const mutedUserIds = useMutedUserIds();
+
+  // Whether you are muted
+  const isMuted = localUser !== null && mutedUserIds.has(localUser.id);
+  // Whether everyone else is muted (also true when nobody else is here)
+  const isQuiet = remoteUsers.every((user) => mutedUserIds.has(user.id));
+
+  return (
+    <Text fontSize={0.3}>
+      {isMuted ? 'Muted' : isQuiet ? 'All quiet' : 'Chatting'}
+    </Text>
+  );
+}
+```
+
+#### Return value
+
+`ReadonlySet<string>` — The ids of muted people. They are the same ids as `User.id` from [`useUsers`](#useusers) (your own is `localUser.id`).
+
+When someone mutes or unmutes, only the components that use this hook re-render.
+
+#### Who is in the list
+
+The list contains people whose microphone is off, the same people who have the mute mark on their name tag. It does not contain:
+
+- People whose microphone is on, even if they are silent
+- People whose state is not known yet, such as before they connect to voice
+- People whose voice volume the viewer has only turned down to 0
+
+#### Checking locally
+
+Switch your own mute with "ミュート" (Mute) in the `DevEnvironment` dashboard (the ☰ button at the top right, or Esc). It survives reloads. You are the only person in the development environment, so you can't check other people's mute there.
+
+:::caution[Supported versions]
+Available in `@xrift/world-components` 0.81.0 and later.
+:::
+
+---
+
+### useScreenShareContext
+
+A hook to retrieve the state of screen sharing.
+
+```tsx
+import { useScreenShareContext } from '@xrift/world-components';
+
+function MyComponent() {
+  const { videoElement, isSharing, startScreenShare, stopScreenShare } = useScreenShareContext();
+
+  return (
+    <button onClick={isSharing ? stopScreenShare : startScreenShare}>
+      {isSharing ? 'Stop Sharing' : 'Start Sharing'}
+    </button>
+  );
+}
+```
+
+#### Return Value
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `videoElement` | `HTMLVideoElement \| null` | Video element to display |
+| `isSharing` | `boolean` | Whether the user is sharing |
+| `startScreenShare` | `() => void` | Start sharing |
+| `stopScreenShare` | `() => void` | Stop sharing |
 
 ---
 
@@ -1447,21 +2042,24 @@ Available in `@xrift/world-components` **0.47.0 and later**.
 
 ---
 
-### useScreenShareContext
+### useSharedFile
 
-A hook to retrieve the state of screen sharing.
+A hook for uploading, listing, locking (deletion protection), updating, and deleting shared files within an instance. Allows uploading images and documents from within the 3D space for sharing with other users.
 
 ```tsx
-import { useScreenShareContext } from '@xrift/world-components';
+import { useSharedFile } from '@xrift/world-components';
 
 function MyComponent() {
-  const { videoElement, isSharing, startScreenShare, stopScreenShare } = useScreenShareContext();
+  const { uploadSharedFile, getSharedFiles, setSharedFileLock, updateSharedFile } = useSharedFile();
 
-  return (
-    <button onClick={isSharing ? stopScreenShare : startScreenShare}>
-      {isSharing ? 'Stop Sharing' : 'Start Sharing'}
-    </button>
-  );
+  const handleUpload = async (file: File) => {
+    const result = await uploadSharedFile(file, (progress) => {
+      console.log(`${progress}%`);
+    });
+    console.log('URL:', result.publicUrl);
+    // Lock right after upload to prevent accidental deletion
+    await setSharedFileLock(result.id, true);
+  };
 }
 ```
 
@@ -1469,10 +2067,145 @@ function MyComponent() {
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `videoElement` | `HTMLVideoElement \| null` | Video element to display |
-| `isSharing` | `boolean` | Whether the user is sharing |
-| `startScreenShare` | `() => void` | Start sharing |
-| `stopScreenShare` | `() => void` | Stop sharing |
+| `uploadSharedFile` | `(file: File, onProgress?: (progress: number) => void, options?: UploadSharedFileOptions) => Promise<SharedFileInfo>` | Upload a file |
+| `getSharedFiles` | `() => Promise<SharedFileInfo[]>` | Get the list of shared files |
+| `setSharedFileLock` | `(fileId: string, locked: boolean) => Promise<SharedFileInfo>` | Set the lock state (deletion protection) |
+| `updateSharedFile` | `(fileId: string, updates: UpdateSharedFileParams) => Promise<SharedFileInfo>` | Update file info (fileName / description / metadata) |
+| `deleteSharedFile` | `(fileId: string) => Promise<void>` | Delete a file |
+
+#### SharedFileInfo
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `id` | `string` | Unique file ID |
+| `fileName` | `string` | File name |
+| `contentType` | `string` | MIME type |
+| `fileSize` | `number` | File size in bytes |
+| `publicUrl` | `string` | Public URL |
+| `locked` | `boolean` | Whether the file is locked (deletion protection) |
+| `description` | `string \| null` | Description text |
+| `metadata` | `Record<string, string> \| null` | Structured metadata |
+| `createdAt` | `string` | Creation date (ISO 8601) |
+
+#### UploadSharedFileOptions
+
+Optional information that can be attached at upload time.
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `description` | `string` | Description text (up to 500 characters) |
+| `metadata` | `Record<string, string>` | Flat key-value metadata (up to 20 entries, keys 1-64 characters, values up to 500 characters) |
+
+#### UpdateSharedFileParams
+
+Update payload for `updateSharedFile`. Pass `null` for `description` / `metadata` to clear them.
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `fileName` | `string` | File name |
+| `description` | `string \| null` | Description text (`null` to clear) |
+| `metadata` | `Record<string, string> \| null` | Metadata (`null` to clear) |
+
+:::note
+A locked file (`locked: true`) rejects both deletion via `deleteSharedFile` and updates via `updateSharedFile`. To delete or update a locked file, unlock it first with `setSharedFileLock(fileId, false)`.
+:::
+
+#### Usage Examples
+
+##### Upload Images and List Files
+
+```tsx
+import { useSharedFile, useFileInput, Interactable } from '@xrift/world-components'
+import { useCallback, useState } from 'react'
+
+function SharedFileUploader() {
+  const { uploadSharedFile, getSharedFiles } = useSharedFile()
+  const { requestFileInput } = useFileInput()
+  const [status, setStatus] = useState('')
+
+  const handleUpload = useCallback(() => {
+    requestFileInput({
+      id: 'shared-file-upload',
+      accept: 'image/*',
+      maxSize: 10 * 1024 * 1024, // 10MB
+      onSelect: async (files) => {
+        const file = files[0]
+        if (!file) return
+        try {
+          const result = await uploadSharedFile(file, (progress) => {
+            setStatus(`Uploading: ${progress}%`)
+          })
+          setStatus(`Done: ${result.fileName}`)
+        } catch (e) {
+          setStatus(`Error: ${e instanceof Error ? e.message : String(e)}`)
+        }
+      },
+    })
+  }, [requestFileInput, uploadSharedFile])
+
+  const handleList = useCallback(async () => {
+    const files = await getSharedFiles()
+    setStatus(`${files.length} files`)
+  }, [getSharedFiles])
+
+  return (
+    <>
+      <Interactable id="upload-btn" onInteract={handleUpload} interactionText="Upload">
+        <mesh>
+          <boxGeometry args={[1, 0.5, 0.1]} />
+          <meshStandardMaterial color="#d4a017" />
+        </mesh>
+      </Interactable>
+      <Interactable id="list-btn" onInteract={handleList} interactionText="List Files">
+        <mesh position={[1.5, 0, 0]}>
+          <boxGeometry args={[1, 0.5, 0.1]} />
+          <meshStandardMaterial color="#c47f17" />
+        </mesh>
+      </Interactable>
+    </>
+  )
+}
+```
+
+##### Upload with Description / Metadata and Lock
+
+For use cases like permanently exhibiting visitor-uploaded files, attach a description and metadata at upload time, then lock the file immediately to prevent accidental deletion.
+
+```tsx
+import { useSharedFile } from '@xrift/world-components'
+
+function ExhibitUploader() {
+  const { uploadSharedFile, setSharedFileLock, updateSharedFile, deleteSharedFile } = useSharedFile()
+
+  const handleExhibitUpload = async (file: File) => {
+    // Upload with description and metadata
+    const result = await uploadSharedFile(file, undefined, {
+      description: 'Exhibit A',
+      metadata: { exhibit: 'pedestal-1' },
+    })
+
+    // Lock right after upload to prevent accidental deletion
+    await setSharedFileLock(result.id, true)
+
+    return result.publicUrl
+  }
+
+  const handleUpdateDescription = async (fileId: string) => {
+    // Locked files cannot be updated: unlock, update, then re-lock
+    await setSharedFileLock(fileId, false)
+    await updateSharedFile(fileId, { description: 'Exhibit B' })
+    await setSharedFileLock(fileId, true)
+  }
+
+  const handleRemoveExhibit = async (fileId: string) => {
+    // Remove the exhibit and delete the file itself (unlock first)
+    await setSharedFileLock(fileId, false)
+    await deleteSharedFile(fileId)
+  }
+
+  // ...
+}
+```
 
 ---
 
@@ -1498,6 +2231,72 @@ function MyPlatform() {
 
 :::note[Usage]
 This hook is intended for use on the xrift-frontend (platform) side. World developers should use the `SpawnPoint` component.
+:::
+
+---
+
+### useTeleport
+
+A hook for teleporting your own avatar to a specified position. Supports use cases such as portals, elevators, and warp zones.
+
+```tsx
+import { useTeleport } from '@xrift/world-components';
+
+function MyComponent() {
+  const { teleport } = useTeleport();
+
+  const handleTeleport = useCallback(() => {
+    teleport({ position: [50, 0, 30], yaw: 180 });
+  }, [teleport]);
+}
+```
+
+#### API
+
+```typescript
+interface TeleportDestination {
+  position: [number, number, number]
+  yaw?: number // Degrees (0-360). Maintains current orientation when omitted
+}
+
+const { teleport } = useTeleport()
+```
+
+#### Parameters (TeleportDestination)
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `position` | `[number, number, number]` | Yes | Teleport destination coordinates [x, y, z] |
+| `yaw` | `number` | No | Orientation after teleport (degrees 0-360). Maintains current orientation when omitted |
+
+#### Usage Example
+
+##### Teleport with a Portal
+
+```tsx
+import { useTeleport, Interactable } from '@xrift/world-components'
+import { useCallback } from 'react'
+
+function MyWorld() {
+  const { teleport } = useTeleport()
+
+  const handlePortal = useCallback(() => {
+    teleport({ position: [50, 0, 30], yaw: 180 })
+  }, [teleport])
+
+  return (
+    <Interactable id="portal" onInteract={handlePortal}>
+      <mesh>
+        <torusGeometry />
+        <meshStandardMaterial color="purple" />
+      </mesh>
+    </Interactable>
+  )
+}
+```
+
+:::tip[Omitting yaw]
+When `yaw` is omitted, the player's current orientation is maintained after teleporting. Only specify it when you want the player to face a specific direction.
 :::
 
 ---
@@ -1739,55 +2538,6 @@ The `remoteUsers` array is updated only when users join or leave. Changes in use
 
 ---
 
-### useMutedUserIds
-
-A hook that returns the ids of everyone whose microphone is muted, including yourself. Use it to change what you show — for example, putting a mark on the seats of muted people, or starting an effect once everyone is muted.
-
-```tsx
-import { Text } from '@react-three/drei';
-import { useMutedUserIds, useUsers } from '@xrift/world-components';
-
-function MuteSign() {
-  const { localUser, remoteUsers } = useUsers();
-  const mutedUserIds = useMutedUserIds();
-
-  // Whether you are muted
-  const isMuted = localUser !== null && mutedUserIds.has(localUser.id);
-  // Whether everyone else is muted (also true when nobody else is here)
-  const isQuiet = remoteUsers.every((user) => mutedUserIds.has(user.id));
-
-  return (
-    <Text fontSize={0.3}>
-      {isMuted ? 'Muted' : isQuiet ? 'All quiet' : 'Chatting'}
-    </Text>
-  );
-}
-```
-
-#### Return value
-
-`ReadonlySet<string>` — The ids of muted people. They are the same ids as `User.id` from [`useUsers`](#useusers) (your own is `localUser.id`).
-
-When someone mutes or unmutes, only the components that use this hook re-render.
-
-#### Who is in the list
-
-The list contains people whose microphone is off, the same people who have the mute mark on their name tag. It does not contain:
-
-- People whose microphone is on, even if they are silent
-- People whose state is not known yet, such as before they connect to voice
-- People whose voice volume the viewer has only turned down to 0
-
-#### Checking locally
-
-Switch your own mute with "ミュート" (Mute) in the `DevEnvironment` dashboard (the ☰ button at the top right, or Esc). It survives reloads. You are the only person in the development environment, so you can't check other people's mute there.
-
-:::caution[Supported versions]
-Available in `@xrift/world-components` 0.81.0 and later.
-:::
-
----
-
 ### useViewpoint
 
 Returns whether your own camera is in first person or third person. On PC and mobile, players switch between first and third person with the mouse wheel (two-finger pinch on mobile). Use it to vary what you show — for example, hiding a head-mounted effect (goggle frame, headgear) in third person, or showing a marker above your own head only in third person.
@@ -1850,359 +2600,6 @@ It returns `'first-person'` in the following cases, even if the player has chose
 :::caution[Supported versions]
 Available in `@xrift/world-components` 0.58.0 and later.
 :::
-
----
-
-### useLanguage
-
-A hook that returns the language selected in XRift. Use it to show signs, descriptions, images, and audio in your world or item in each viewer's language.
-
-```tsx
-import { Text } from '@react-three/drei';
-import { type Language, useLanguage } from '@xrift/world-components';
-
-const WELCOME: Record<Language, string> = {
-  ja: 'ようこそ',
-  en: 'Welcome',
-  ko: '환영합니다',
-};
-
-function WelcomeSign() {
-  const language = useLanguage();
-  // Fall back to English so the sign is never empty if a language is added later
-  return <Text fontSize={0.3}>{WELCOME[language] ?? WELCOME.en}</Text>;
-}
-```
-
-#### Return value
-
-`Language` — `'ja' | 'en' | 'ko'` (Japanese, English, Korean). Re-renders when the player switches languages.
-
-Text shown by the components in `@xrift/world-components`, such as portals and video players, switches automatically, so you don't need this hook for it.
-
-#### Don't put translated text in shared values
-
-The language is a **per-viewer** setting, and people in the same instance can use different languages. If you store translated text in `useInstanceState` or `useWorldStorage`, everyone sees the language of whoever wrote it. Share an ID or a state name instead, and pick the language when you display it.
-
-```tsx
-type Phase = 'waiting' | 'playing';
-
-const PHASE_LABEL: Record<Phase, Record<Language, string>> = {
-  waiting: { ja: '待機中', en: 'Waiting', ko: '대기 중' },
-  playing: { ja: 'プレイ中', en: 'Playing', ko: '플레이 중' },
-};
-
-const [phase, setPhase] = useInstanceState<Phase>('phase', 'waiting');
-const label = PHASE_LABEL[phase][language];
-```
-
-#### Checking locally
-
-- **Worlds**: Switch with "言語（Language）" in the `DevEnvironment` dashboard (the ☰ button at the top right, or Esc). Your choice survives reloads
-- **Items**: The item template doesn't use `DevEnvironment`, so wrap your item in `XRiftProvider` in `dev.tsx` and pass `language` (Japanese if omitted)
-
-```tsx
-<XRiftProvider baseUrl="/" language="en">
-  <Item />
-</XRiftProvider>
-```
-
-:::note[Showing Korean with UIKit]
-The Japanese font from `useDefaultFont` has no Hangul. Use `Text` from `@react-three/drei` for Korean.
-:::
-
-:::caution[Supported versions]
-Available in `@xrift/world-components` 0.80.0 and later.
-:::
-
----
-
-### useTeleport
-
-A hook for teleporting your own avatar to a specified position. Supports use cases such as portals, elevators, and warp zones.
-
-```tsx
-import { useTeleport } from '@xrift/world-components';
-
-function MyComponent() {
-  const { teleport } = useTeleport();
-
-  const handleTeleport = useCallback(() => {
-    teleport({ position: [50, 0, 30], yaw: 180 });
-  }, [teleport]);
-}
-```
-
-#### API
-
-```typescript
-interface TeleportDestination {
-  position: [number, number, number]
-  yaw?: number // Degrees (0-360). Maintains current orientation when omitted
-}
-
-const { teleport } = useTeleport()
-```
-
-#### Parameters (TeleportDestination)
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `position` | `[number, number, number]` | Yes | Teleport destination coordinates [x, y, z] |
-| `yaw` | `number` | No | Orientation after teleport (degrees 0-360). Maintains current orientation when omitted |
-
-#### Usage Example
-
-##### Teleport with a Portal
-
-```tsx
-import { useTeleport, Interactable } from '@xrift/world-components'
-import { useCallback } from 'react'
-
-function MyWorld() {
-  const { teleport } = useTeleport()
-
-  const handlePortal = useCallback(() => {
-    teleport({ position: [50, 0, 30], yaw: 180 })
-  }, [teleport])
-
-  return (
-    <Interactable id="portal" onInteract={handlePortal}>
-      <mesh>
-        <torusGeometry />
-        <meshStandardMaterial color="purple" />
-      </mesh>
-    </Interactable>
-  )
-}
-```
-
-:::tip[Omitting yaw]
-When `yaw` is omitted, the player's current orientation is maintained after teleporting. Only specify it when you want the player to face a specific direction.
-:::
-
----
-
-### useConfirm
-
-A hook for displaying a confirmation modal to the user. Use it to ask for confirmation before important actions such as world navigation.
-
-```tsx
-import { useConfirm } from '@xrift/world-components';
-
-function MyComponent() {
-  const { requestConfirm } = useConfirm();
-
-  const handleAction = async () => {
-    const ok = await requestConfirm({ message: 'Move to another world?' });
-    if (ok) {
-      // Proceed with the action
-    }
-  };
-}
-```
-
-#### Returns
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `requestConfirm` | `(options: ConfirmOptions) => Promise<boolean>` | Display a confirmation modal and return the result |
-
-#### ConfirmOptions
-
-| Property | Type | Required | Description |
-|----------|------|----------|-------------|
-| `message` | `string` | Yes | Message displayed to the user |
-| `title` | `string` | No | Dialog title |
-| `confirmLabel` | `string` | No | Label for the confirm button |
-| `cancelLabel` | `string` | No | Label for the cancel button |
-
-#### Usage Example
-
-##### Confirm before navigating to an external site
-
-```tsx
-import { useConfirm, Interactable } from '@xrift/world-components'
-
-function ExternalLink() {
-  const { requestConfirm } = useConfirm()
-
-  const handleClick = async () => {
-    const ok = await requestConfirm({
-      title: 'Navigate to external site',
-      message: 'You are about to leave this world. Continue?',
-      confirmLabel: 'Go',
-      cancelLabel: 'Cancel',
-    })
-    if (ok) {
-      window.open('https://example.com', '_blank')
-    }
-  }
-
-  return (
-    <Interactable id="external-link" onInteract={handleClick}>
-      <mesh>
-        <boxGeometry args={[1, 1, 0.2]} />
-        <meshStandardMaterial color="cyan" />
-      </mesh>
-    </Interactable>
-  )
-}
-```
-
-:::tip[iOS Safari Popup Blocker Workaround]
-On mobile browsers like iPhone, `window.open` and external site navigation are blocked unless triggered by a user gesture. By using `useConfirm` to display a confirmation dialog, you create a user-gesture event chain that allows navigation to proceed without being blocked.
-:::
-
-:::note[Relationship with Portal component]
-The `Portal` component internally uses `useConfirm`. When using Portal, you don't need to call `useConfirm` directly.
-:::
-
----
-
-### useInstance
-
-A hook that provides instance information retrieval and navigation with confirmation. It internally uses `useConfirm` to display a confirmation modal before navigation.
-
-:::warning[Only persistent instances can be referenced by a fixed ID]
-An instance is deleted automatically 5 minutes after everyone leaves, so hard-coding a regular instance's ID in your world soon points at nothing. Only XRift Plus persistent instances keep a stable ID. To send users to a world instead, use `Portal` with `worldId`, or `navigateToWorld` from `useInstanceContext`.
-:::
-
-```tsx
-import { useInstance } from '@xrift/world-components'
-
-function MyComponent() {
-  const { info, navigateWithConfirm } = useInstance('target-instance-id')
-
-  if (!info) return null
-
-  return (
-    <mesh onClick={navigateWithConfirm}>
-      {/* Instance name: {info.name} */}
-    </mesh>
-  )
-}
-```
-
-#### Arguments
-
-| Argument | Type | Description |
-|-----|------|-------------|
-| `instanceId` | `string` | ID of the instance to retrieve |
-
-#### Return Value
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `info` | `InstanceInfo \| null` | Instance information (null before fetching) |
-| `navigateWithConfirm` | `() => Promise<void>` | Navigate to instance with confirmation modal |
-
-#### InstanceInfo Type
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `id` | `string` | Instance ID |
-| `name` | `string` | Instance name |
-| `description` | `string \| null` | Description |
-| `currentUsers` | `number` | Current number of users |
-| `maxCapacity` | `number` | Maximum capacity |
-| `isPublic` | `boolean` | Whether it is public |
-| `allowGuests` | `boolean` | Whether guests are allowed |
-| `owner` | `{ id, displayName, userIconUrl? }` | Owner information (optional) |
-| `world` | `WorldInfo` | Information about the world it belongs to |
-
----
-
-### useWorld
-
-A hook that provides world information retrieval.
-
-```tsx
-import { useWorld } from '@xrift/world-components'
-
-function MyComponent() {
-  const { info } = useWorld('target-world-id')
-
-  if (!info) return null
-
-  return (
-    <mesh>
-      {/* World name: {info.name} */}
-    </mesh>
-  )
-}
-```
-
-#### Arguments
-
-| Argument | Type | Description |
-|-----|------|-------------|
-| `worldId` | `string` | ID of the world to retrieve |
-
-#### Return Value
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `info` | `WorldInfo \| null` | World information (null before fetching) |
-
-#### WorldInfo Type
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `id` | `string` | World ID |
-| `name` | `string` | World name |
-| `description` | `string \| null` | Description |
-| `thumbnailUrl` | `string \| null` | Thumbnail URL |
-| `isPublic` | `boolean` | Whether it is public |
-| `instanceCount` | `number` | Number of instances |
-| `totalVisitCount` | `number` | Total visit count |
-| `uniqueVisitorCount` | `number` | Unique visitor count |
-| `favoriteCount` | `number` | Favorite count |
-| `owner` | `{ id, displayName, userIconUrl? }` | Owner information (optional) |
-| `permissions` | `{ allowedDomains: string[], allowedCodeRules: string[] } \| undefined` | Permissions required by the world ([details](/guides/configuration#permissions)) |
-
----
-
-### useInstanceContext
-
-A hook that returns the Context for fetching instance information and navigating to a world or instance. `Portal` and `useInstance` use it internally. It does not show a confirmation modal, so combine it with `useConfirm` when you want to ask before moving.
-
-```tsx
-import { useInstanceContext, useConfirm, Interactable } from '@xrift/world-components'
-
-function WorldGate() {
-  const { navigateToWorld } = useInstanceContext()
-  const { requestConfirm } = useConfirm()
-
-  const handleEnter = async () => {
-    const ok = await requestConfirm({ message: 'Move to the hub world?' })
-    if (ok) await navigateToWorld('7d3f0a2b-5c4e-4b8a-9f1d-6e2c8b4a0d35')
-  }
-
-  return (
-    <Interactable id="world-gate" onInteract={handleEnter}>
-      <mesh>
-        <torusGeometry />
-        <meshStandardMaterial color="purple" />
-      </mesh>
-    </Interactable>
-  )
-}
-```
-
-#### Return Value
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `navigateToWorld` | `(worldId: string) => void \| Promise<void>` | Moves to the given world. The platform picks the instance (joins an open public instance, or creates a new one). Use this for portal destinations by default. Rejects on failure such as a full instance or rate limiting |
-| `navigateToInstance` | `(instanceId: string) => void \| Promise<void>` | Moves to the given instance. **Persistent instances only.** Rejects on failure |
-| `getInstanceInfo` | `(instanceId: string) => Promise<InstanceInfo>` | Fetches instance information |
-
-:::note[Behavior in the development environment]
-In `DevEnvironment` the default implementation is used: it logs to the console and does not navigate. Verify actual navigation on XRift.
-:::
-
-`navigateToWorld` is available in `@xrift/world-components` **0.63.0 and later**.
 
 ---
 
@@ -2283,6 +2680,56 @@ Separating voices by room works the same way. Also check which room you are in w
 :::note[Migration from old name]
 Renamed from `useAudioVolume` to `useVoiceVolumeOverride` in v0.34.0. The old name is still available as `@deprecated` but migration to the new name is recommended.
 :::
+
+---
+
+### useWorld
+
+A hook that provides world information retrieval.
+
+```tsx
+import { useWorld } from '@xrift/world-components'
+
+function MyComponent() {
+  const { info } = useWorld('target-world-id')
+
+  if (!info) return null
+
+  return (
+    <mesh>
+      {/* World name: {info.name} */}
+    </mesh>
+  )
+}
+```
+
+#### Arguments
+
+| Argument | Type | Description |
+|-----|------|-------------|
+| `worldId` | `string` | ID of the world to retrieve |
+
+#### Return Value
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `info` | `WorldInfo \| null` | World information (null before fetching) |
+
+#### WorldInfo Type
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | `string` | World ID |
+| `name` | `string` | World name |
+| `description` | `string \| null` | Description |
+| `thumbnailUrl` | `string \| null` | Thumbnail URL |
+| `isPublic` | `boolean` | Whether it is public |
+| `instanceCount` | `number` | Number of instances |
+| `totalVisitCount` | `number` | Total visit count |
+| `uniqueVisitorCount` | `number` | Unique visitor count |
+| `favoriteCount` | `number` | Favorite count |
+| `owner` | `{ id, displayName, userIconUrl? }` | Owner information (optional) |
+| `permissions` | `{ allowedDomains: string[], allowedCodeRules: string[] } \| undefined` | Permissions required by the world ([details](/guides/configuration#permissions)) |
 
 ---
 
@@ -2369,453 +2816,6 @@ function Bell() {
 - three's `PositionalAudio` (including drei's `PositionalAudio`) works as is. On the platform it follows the "World volume"
 - Browsers do not play sound before the player interacts with the page. In production, the click to enter the instance takes care of that. In `DevEnvironment`, click the screen once before checking sound
 - The `AudioContext` is shared, so you cannot choose its sample rate
-
----
-
-### useBillboardY
-
-A hook that rotates the target Object3D toward the camera around the Y axis only, every frame. It is used inside the `BillboardY` component, and you can use it directly when you want to apply it to any Object3D.
-
-It uses the `onBeforeRender` of a sentinel Mesh internally, so the correct rotation is also applied for the virtualCamera of a Mirror (Reflector).
-
-```tsx
-import { useBillboardY } from '@xrift/world-components'
-import type { Group } from 'three'
-
-function CustomBillboard() {
-  const ref = useBillboardY<Group>()
-
-  return (
-    <group ref={ref}>
-      <mesh>
-        <planeGeometry args={[1, 1.5]} />
-        <meshBasicMaterial map={fireTexture} />
-      </mesh>
-    </group>
-  )
-}
-```
-
-#### Return Value
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `ref` | `RefObject<T>` | A ref to attach to the target Object3D |
-
-#### Related
-
-- `BillboardY` component: this hook wrapped in a `<group>`
-- `getBillboardYRotation(cameraWorldPos, targetWorldPos)`: a pure function that calculates the rotation angle (for manual calculation, e.g. with InstancedMesh)
-
----
-
-### useDefaultFont
-
-A hook that loads multilingual MSDF fonts for UIKit (`@pmndrs/uikit`). When loading completes, the fonts are also registered as uikit global properties, so `fontFamily="ja"` works without passing `fontFamilies` to `Container` explicitly.
-
-```tsx
-import { useDefaultFont } from '@xrift/world-components'
-import type { FontLocale } from '@xrift/world-components'
-
-const FONT_LOCALES: FontLocale[] = ['ja']
-
-function MyUIComponent() {
-  const fontFamilies = useDefaultFont(FONT_LOCALES)
-
-  return (
-    <Container fontFamilies={fontFamilies}>
-      <Text fontFamily="ja">こんにちは</Text>
-    </Container>
-  )
-}
-```
-
-#### Parameters
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `locales` | `FontLocale[]` | Array of font locales to load |
-
-#### Return Value
-
-`FontFamilies | undefined`: returns `FontFamilies` after loading completes, and `undefined` while loading.
-
-#### FontLocale
-
-```typescript
-type FontLocale = 'ja'
-```
-
-:::tip[Global registration]
-The fonts are fetched automatically when the module loads and registered globally in uikit with `setGlobalProperties`. So `fontFamily="ja"` works without passing `fontFamilies` to `Container`. If you pass them explicitly, you don't need to handle `undefined` while loading.
-:::
-
----
-
-### useFileInput
-
-A hook for displaying a file picker dialog. Allows opening a browser file picker (with drag & drop overlay UI) triggered by clicking a 3D object.
-
-```tsx
-import { useFileInput } from '@xrift/world-components';
-
-function MyComponent() {
-  const { requestFileInput } = useFileInput();
-
-  const handleClick = () => {
-    requestFileInput({
-      id: 'avatar-upload',
-      accept: '.vrm',
-      maxSize: 30 * 1024 * 1024,
-      onSelect: (files) => console.log('Selected:', files),
-    });
-  };
-}
-```
-
-#### Return Value
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `requestFileInput` | `(request: FileInputRequest) => void` | Display the file picker dialog |
-
-#### FileInputRequest
-
-| Property | Type | Required | Description |
-|----------|------|----------|-------------|
-| `id` | `string` | Yes | Unique identifier for the input |
-| `accept` | `string` | No | Accepted file types (e.g. `'.vrm'`, `'image/*'`) |
-| `multiple` | `boolean` | No | Allow multiple file selection |
-| `maxSize` | `number` | No | Maximum file size in bytes |
-| `onSelect` | `(files: File[]) => void` | Yes | Callback when files are selected |
-| `onCancel` | `() => void` | No | Callback when cancelled |
-| `onError` | `(error: FileInputError) => void` | No | Callback on error |
-
-#### FileInputError
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `type` | `'file_too_large' \| 'invalid_type'` | Error type |
-| `message` | `string` | Error message |
-
-#### Usage Examples
-
-##### VRM File Upload
-
-```tsx
-import { useFileInput, Interactable } from '@xrift/world-components'
-import { useState } from 'react'
-
-function AvatarUploader() {
-  const { requestFileInput } = useFileInput()
-  const [fileName, setFileName] = useState('')
-
-  const handleClick = () => {
-    requestFileInput({
-      id: 'avatar-upload',
-      accept: '.vrm',
-      maxSize: 30 * 1024 * 1024, // 30MB
-      onSelect: (files) => {
-        setFileName(files[0].name)
-        // Upload file...
-      },
-      onError: (error) => {
-        console.error(error.message)
-      },
-    })
-  }
-
-  return (
-    <Interactable id="upload-button" onInteract={handleClick} interactionText="Change Avatar">
-      <mesh>
-        <boxGeometry args={[1, 0.5, 0.1]} />
-        <meshStandardMaterial color="#7b2d8b" />
-      </mesh>
-    </Interactable>
-  )
-}
-```
-
-:::tip[Drag & Drop Support]
-The file picker overlay also supports drag & drop. Users can either click to browse for files or drag files onto the drop zone.
-:::
-
-:::note[Behavior During VR Sessions]
-When a file input is requested during a VR session, the VR session is automatically ended before the file picker is displayed.
-:::
-
----
-
-### useSharedFile
-
-A hook for uploading, listing, locking (deletion protection), updating, and deleting shared files within an instance. Allows uploading images and documents from within the 3D space for sharing with other users.
-
-```tsx
-import { useSharedFile } from '@xrift/world-components';
-
-function MyComponent() {
-  const { uploadSharedFile, getSharedFiles, setSharedFileLock, updateSharedFile } = useSharedFile();
-
-  const handleUpload = async (file: File) => {
-    const result = await uploadSharedFile(file, (progress) => {
-      console.log(`${progress}%`);
-    });
-    console.log('URL:', result.publicUrl);
-    // Lock right after upload to prevent accidental deletion
-    await setSharedFileLock(result.id, true);
-  };
-}
-```
-
-#### Return Value
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `uploadSharedFile` | `(file: File, onProgress?: (progress: number) => void, options?: UploadSharedFileOptions) => Promise<SharedFileInfo>` | Upload a file |
-| `getSharedFiles` | `() => Promise<SharedFileInfo[]>` | Get the list of shared files |
-| `setSharedFileLock` | `(fileId: string, locked: boolean) => Promise<SharedFileInfo>` | Set the lock state (deletion protection) |
-| `updateSharedFile` | `(fileId: string, updates: UpdateSharedFileParams) => Promise<SharedFileInfo>` | Update file info (fileName / description / metadata) |
-| `deleteSharedFile` | `(fileId: string) => Promise<void>` | Delete a file |
-
-#### SharedFileInfo
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `id` | `string` | Unique file ID |
-| `fileName` | `string` | File name |
-| `contentType` | `string` | MIME type |
-| `fileSize` | `number` | File size in bytes |
-| `publicUrl` | `string` | Public URL |
-| `locked` | `boolean` | Whether the file is locked (deletion protection) |
-| `description` | `string \| null` | Description text |
-| `metadata` | `Record<string, string> \| null` | Structured metadata |
-| `createdAt` | `string` | Creation date (ISO 8601) |
-
-#### UploadSharedFileOptions
-
-Optional information that can be attached at upload time.
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `description` | `string` | Description text (up to 500 characters) |
-| `metadata` | `Record<string, string>` | Flat key-value metadata (up to 20 entries, keys 1-64 characters, values up to 500 characters) |
-
-#### UpdateSharedFileParams
-
-Update payload for `updateSharedFile`. Pass `null` for `description` / `metadata` to clear them.
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `fileName` | `string` | File name |
-| `description` | `string \| null` | Description text (`null` to clear) |
-| `metadata` | `Record<string, string> \| null` | Metadata (`null` to clear) |
-
-:::note
-A locked file (`locked: true`) rejects both deletion via `deleteSharedFile` and updates via `updateSharedFile`. To delete or update a locked file, unlock it first with `setSharedFileLock(fileId, false)`.
-:::
-
-#### Usage Examples
-
-##### Upload Images and List Files
-
-```tsx
-import { useSharedFile, useFileInput, Interactable } from '@xrift/world-components'
-import { useCallback, useState } from 'react'
-
-function SharedFileUploader() {
-  const { uploadSharedFile, getSharedFiles } = useSharedFile()
-  const { requestFileInput } = useFileInput()
-  const [status, setStatus] = useState('')
-
-  const handleUpload = useCallback(() => {
-    requestFileInput({
-      id: 'shared-file-upload',
-      accept: 'image/*',
-      maxSize: 10 * 1024 * 1024, // 10MB
-      onSelect: async (files) => {
-        const file = files[0]
-        if (!file) return
-        try {
-          const result = await uploadSharedFile(file, (progress) => {
-            setStatus(`Uploading: ${progress}%`)
-          })
-          setStatus(`Done: ${result.fileName}`)
-        } catch (e) {
-          setStatus(`Error: ${e instanceof Error ? e.message : String(e)}`)
-        }
-      },
-    })
-  }, [requestFileInput, uploadSharedFile])
-
-  const handleList = useCallback(async () => {
-    const files = await getSharedFiles()
-    setStatus(`${files.length} files`)
-  }, [getSharedFiles])
-
-  return (
-    <>
-      <Interactable id="upload-btn" onInteract={handleUpload} interactionText="Upload">
-        <mesh>
-          <boxGeometry args={[1, 0.5, 0.1]} />
-          <meshStandardMaterial color="#d4a017" />
-        </mesh>
-      </Interactable>
-      <Interactable id="list-btn" onInteract={handleList} interactionText="List Files">
-        <mesh position={[1.5, 0, 0]}>
-          <boxGeometry args={[1, 0.5, 0.1]} />
-          <meshStandardMaterial color="#c47f17" />
-        </mesh>
-      </Interactable>
-    </>
-  )
-}
-```
-
-##### Upload with Description / Metadata and Lock
-
-For use cases like permanently exhibiting visitor-uploaded files, attach a description and metadata at upload time, then lock the file immediately to prevent accidental deletion.
-
-```tsx
-import { useSharedFile } from '@xrift/world-components'
-
-function ExhibitUploader() {
-  const { uploadSharedFile, setSharedFileLock, updateSharedFile, deleteSharedFile } = useSharedFile()
-
-  const handleExhibitUpload = async (file: File) => {
-    // Upload with description and metadata
-    const result = await uploadSharedFile(file, undefined, {
-      description: 'Exhibit A',
-      metadata: { exhibit: 'pedestal-1' },
-    })
-
-    // Lock right after upload to prevent accidental deletion
-    await setSharedFileLock(result.id, true)
-
-    return result.publicUrl
-  }
-
-  const handleUpdateDescription = async (fileId: string) => {
-    // Locked files cannot be updated: unlock, update, then re-lock
-    await setSharedFileLock(fileId, false)
-    await updateSharedFile(fileId, { description: 'Exhibit B' })
-    await setSharedFileLock(fileId, true)
-  }
-
-  const handleRemoveExhibit = async (fileId: string) => {
-    // Remove the exhibit and delete the file itself (unlock first)
-    await setSharedFileLock(fileId, false)
-    await deleteSharedFile(fileId)
-  }
-
-  // ...
-}
-```
-
----
-
-### useItem
-
-A hook that retrieves the unique ID of a placed item and information about who placed it. Even when the same item is placed multiple times, each placement returns a different ID.
-
-```tsx
-import { useItem } from '@xrift/world-components';
-
-function MyItem() {
-  const { id, placedBy } = useItem();
-  // id is unique per placement
-  // placedBy is the user who placed this item (null if it cannot be determined)
-}
-```
-
-#### Returns
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `id` | `string` | Unique ID of the placed object (UUID) |
-| `placedBy` | `ItemPlacer \| null` | The user who placed the item. During preview (before placement) this is the local user. `null` when the placer cannot be determined (e.g. the item comes from the persistent scene) |
-
-#### ItemPlacer
-
-| Property | Type | Description |
-|----------|------|-------------|
-| `id` | `string` | The placer's userId. Confirmed by the server and always present |
-| `displayName` | `string \| null` | Display name. `null` when the profile cannot be resolved, e.g. because the placer has left the instance |
-| `avatarUrl` | `string \| null` | Avatar image URL. `null` when it cannot be resolved |
-| `isLocalUser` | `boolean` | Whether the item was placed by the local user |
-
-**Note:** `useItem` can only be used within an `ItemProvider`. Calling it outside the provider will throw an error. The platform automatically provides the `ItemProvider`, so item developers do not need to set up the provider themselves.
-
-:::tip[Identify the placer by id]
-`placedBy.id` is a userId confirmed by the backend, so it cannot be spoofed by clients. To restrict an action to the placer, check `isLocalUser` or compare `id`. `displayName` / `avatarUrl` are resolved from the participants currently in the instance, so they become `null` once the placer leaves. Use them for display only, never for authorization.
-:::
-
-`placedBy` is available in `@xrift/world-components` **0.49.0 and later**.
-
-##### Item only the placer can operate
-
-```tsx
-import { useCallback } from 'react';
-import { Interactable, useItem, useInstanceState } from '@xrift/world-components';
-
-function PlacerOnlyCounter() {
-  const { id, placedBy } = useItem();
-  const [count, setCount] = useInstanceState(`count-${id}`, 0);
-
-  const handleReset = useCallback(() => {
-    // Only the placer can reset
-    if (!placedBy?.isLocalUser) return;
-    setCount(0);
-  }, [placedBy, setCount]);
-
-  return (
-    <Interactable id={`reset-${id}`} onInteract={handleReset}>
-      <mesh>
-        <boxGeometry args={[0.5, 0.5, 0.5]} />
-        <meshStandardMaterial color={placedBy?.isLocalUser ? 'orange' : 'gray'} />
-      </mesh>
-    </Interactable>
-  );
-}
-```
-
-##### Showing the placer's name
-
-```tsx
-import { Text } from '@react-three/drei';
-import { useItem } from '@xrift/world-components';
-
-function OwnerLabel() {
-  const { placedBy } = useItem();
-  // Provide a fallback for when the display name cannot be resolved (e.g. the placer has left)
-  const label = placedBy?.displayName ?? '(unknown user)';
-
-  return (
-    <Text position={[0, 1.2, 0]} fontSize={0.1} anchorX="center">
-      {`Placed by: ${label}`}
-    </Text>
-  );
-}
-```
-
-##### Per-placement state management
-
-```tsx
-import { useItem, useInstanceState } from '@xrift/world-components';
-
-function VotingBox() {
-  const { id } = useItem();
-  const [votes, setVotes] = useInstanceState(`votes-${id}`, 0);
-
-  return (
-    <Interactable id={`vote-${id}`} onInteract={() => setVotes(votes + 1)}>
-      <mesh>
-        <boxGeometry args={[1, 1, 0.2]} />
-        <meshStandardMaterial color="green" />
-      </mesh>
-    </Interactable>
-  );
-}
-```
 
 ---
 
