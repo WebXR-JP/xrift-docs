@@ -1539,7 +1539,7 @@ function ParticipantCount() {
 interface User {
   id: string;              // User ID
   displayName: string;     // Display name
-  userIconUrl: string | null; // Avatar icon URL
+  avatarUrl: string | null; // Avatar icon URL
   isGuest: boolean;        // Whether the user is a guest
 }
 ```
@@ -2208,32 +2208,77 @@ In `DevEnvironment` the default implementation is used: it logs to the console a
 
 ### useVoiceVolumeOverride
 
-A hook for overriding specific users' voice chat volume. Used for stages or podiums where a speaker's voice should reach everyone.
+A hook that sets how loud each other participant's voice is. Use it to make people on a stage clear even from distant seats, or to silence people who are in another room.
+
+:::caution[It only changes what you hear]
+`setOverride(userId, volume)` only changes **how loud that person sounds on the device that called it**. It is not synced to anyone else. Passing your own id does not make your voice louder for everyone.
+
+To change what everyone hears, have every client look at the other participants' positions and decide the override for each of them. Positions are already synced to everyone, so you don't need to sync who enters or leaves the stage.
+:::
+
+This example makes people on the stage clearly audible from anywhere. Place one inside your `World`, and it runs on each participant's device.
 
 ```tsx
-import { useVoiceVolumeOverride } from '@xrift/world-components';
+import { useUsers, useVoiceVolumeOverride } from '@xrift/world-components';
+import { useEffect } from 'react';
 
-function StagePodium() {
-  const { setOverride, clearOverride } = useVoiceVolumeOverride();
+// Stage area (world coordinates)
+const STAGE = { minX: -3, maxX: 3, minZ: -8, maxZ: -4 };
 
-  // Amplify speaker's voice to all
-  const handleEnter = (userId: string) => {
-    setOverride(userId, 1.0);
-  };
-  const handleLeave = (userId: string) => {
-    clearOverride(userId);
-  };
+const isOnStage = (position: { x: number; z: number } | undefined) =>
+  position !== undefined &&
+  position.x > STAGE.minX &&
+  position.x < STAGE.maxX &&
+  position.z > STAGE.minZ &&
+  position.z < STAGE.maxZ;
+
+export function StageVoice() {
+  const { remoteUsers, getMovement } = useUsers();
+  const { setOverride, clearOverride, clearAll, getOverrides } = useVoiceVolumeOverride();
+
+  useEffect(() => {
+    const update = () => {
+      remoteUsers.forEach((user) => {
+        const onStage = isOnStage(getMovement(user.id)?.position);
+        // Each call rebuilds the list, so call only when something changed
+        if (onStage === getOverrides().has(user.id)) return;
+        if (onStage) setOverride(user.id, 1);
+        else clearOverride(user.id);
+      });
+    };
+
+    update();
+    // useFrame stops while another tab is in front, so use a timer
+    const intervalId = window.setInterval(update, 200);
+    return () => {
+      window.clearInterval(intervalId);
+      // Otherwise the overrides can stay in effect in the next world you enter
+      clearAll();
+    };
+  }, [remoteUsers, getMovement, setOverride, clearOverride, clearAll, getOverrides]);
+
+  return null;
 }
 ```
+
+Separating voices by room works the same way. Also check which room you are in with `getLocalMovement()`, then set `0` for people in a different room and `1` for people in the same room.
 
 #### Return Value
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `setOverride` | `(userId: string, volume: number) => void` | Set volume override for a user |
-| `clearOverride` | `(userId: string) => void` | Clear volume override for a user |
-| `clearAll` | `() => void` | Clear all overrides |
-| `getOverrides` | `() => ReadonlyMap<string, number>` | Get current overrides |
+| `setOverride` | `(userId: string, volume: number) => void` | Override how loud the given user sounds to you (`0` to `1`) |
+| `clearOverride` | `(userId: string) => void` | Remove the override for the given user and return to distance-based volume |
+| `clearAll` | `() => void` | Remove all overrides |
+| `getOverrides` | `() => ReadonlyMap<string, number>` | Get the current overrides (userId → volume) |
+
+#### Notes
+
+- **`volume` is clamped to `0`–`1`**. `0` is silent, and `1` is as loud as someone right next to you. You can't go above `1`
+- **While an override is set, its value replaces distance attenuation**. The voice doesn't get quieter as you move away, or louder as you get closer
+- **Call `clearAll()` on unmount**. Overrides are not removed automatically. If you leave them in place, they can still apply to the same people in the next world you enter
+- It affects voice chat and the chat readout. Screen share audio and the chat text itself don't change
+- It does nothing in `DevEnvironment` (`getOverrides()` stays empty even after `setOverride`). There are no other participants there either, so check it by entering the uploaded world with two or more people
 
 :::note[Migration from old name]
 Renamed from `useAudioVolume` to `useVoiceVolumeOverride` in v0.34.0. The old name is still available as `@deprecated` but migration to the new name is recommended.

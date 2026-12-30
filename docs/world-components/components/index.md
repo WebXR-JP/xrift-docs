@@ -1515,7 +1515,7 @@ function ParticipantCount() {
 interface User {
   id: string;              // ユーザーID
   displayName: string;     // 表示名
-  userIconUrl: string | null; // アバターアイコンURL
+  avatarUrl: string | null; // アバターアイコンURL
   isGuest: boolean;        // ゲストかどうか
 }
 ```
@@ -2184,32 +2184,77 @@ function WorldGate() {
 
 ### useVoiceVolumeOverride
 
-ユーザーごとのボイスチャット音量をオーバーライドするフックです。ステージや壇上にいるユーザーの声を全体に届けるなどのユースケースに対応します。
+ほかの参加者の声の大きさを、相手ごとに決めるフックです。ステージにいる人の声を離れた席でもはっきり聞かせる、別の部屋にいる人の声を消す、といった使い方ができます。
+
+:::caution[変わるのは自分の聞こえ方だけ]
+`setOverride(userId, volume)` が変えるのは、**呼んだ端末で聞こえる、その相手の声の大きさ**だけです。ほかの人の端末には同期されません。自分の id を渡しても、自分の声が全員に大きく届くことはありません。
+
+全員の聞こえ方を変えるには、全員の端末がそれぞれ相手の位置を見て、相手ごとに上書きを決めます。位置はもともと全員に同期されているので、ステージへの出入りを別に同期する必要はありません。
+:::
+
+次の例は、ステージにいる人の声を、どこにいてもはっきり聞こえるようにします。`World` の中に 1 つ置くと、参加者それぞれの端末で動きます。
 
 ```tsx
-import { useVoiceVolumeOverride } from '@xrift/world-components';
+import { useUsers, useVoiceVolumeOverride } from '@xrift/world-components';
+import { useEffect } from 'react';
 
-function StagePodium() {
-  const { setOverride, clearOverride } = useVoiceVolumeOverride();
+// ステージの範囲（ワールド座標）
+const STAGE = { minX: -3, maxX: 3, minZ: -8, maxZ: -4 };
 
-  // ステージに乗ったユーザーの声を全員に届ける
-  const handleEnter = (userId: string) => {
-    setOverride(userId, 1.0);
-  };
-  const handleLeave = (userId: string) => {
-    clearOverride(userId);
-  };
+const isOnStage = (position: { x: number; z: number } | undefined) =>
+  position !== undefined &&
+  position.x > STAGE.minX &&
+  position.x < STAGE.maxX &&
+  position.z > STAGE.minZ &&
+  position.z < STAGE.maxZ;
+
+export function StageVoice() {
+  const { remoteUsers, getMovement } = useUsers();
+  const { setOverride, clearOverride, clearAll, getOverrides } = useVoiceVolumeOverride();
+
+  useEffect(() => {
+    const update = () => {
+      remoteUsers.forEach((user) => {
+        const onStage = isOnStage(getMovement(user.id)?.position);
+        // 呼ぶたびに一覧が作り直されるので、変わったときだけ呼ぶ
+        if (onStage === getOverrides().has(user.id)) return;
+        if (onStage) setOverride(user.id, 1);
+        else clearOverride(user.id);
+      });
+    };
+
+    update();
+    // useFrame は別のタブを見ている間は止まるので、タイマーで動かす
+    const intervalId = window.setInterval(update, 200);
+    return () => {
+      window.clearInterval(intervalId);
+      // 残すと、次に入ったワールドでも効き続けることがある
+      clearAll();
+    };
+  }, [remoteUsers, getMovement, setOverride, clearOverride, clearAll, getOverrides]);
+
+  return null;
 }
 ```
+
+声を部屋ごとに区切るときも考え方は同じです。`getLocalMovement()` で自分のいる部屋も調べ、部屋が違う相手には `0`、同じ部屋の相手には `1` を設定します。
 
 #### 戻り値
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `setOverride` | `(userId: string, volume: number) => void` | 指定ユーザーのボリュームをオーバーライド |
-| `clearOverride` | `(userId: string) => void` | オーバーライドを解除 |
-| `clearAll` | `() => void` | すべてのオーバーライドを解除 |
-| `getOverrides` | `() => ReadonlyMap<string, number>` | 現在のオーバーライド一覧を取得 |
+| `setOverride` | `(userId: string, volume: number) => void` | 自分に聞こえる、指定した相手の声の大きさを上書きする（`0`〜`1`） |
+| `clearOverride` | `(userId: string) => void` | 指定した相手の上書きをやめ、距離で変わる聞こえ方に戻す |
+| `clearAll` | `() => void` | すべての上書きをやめる |
+| `getOverrides` | `() => ReadonlyMap<string, number>` | いまの上書きの一覧（userId → 音量）を取得 |
+
+#### 注意事項
+
+- **`volume` は `0`〜`1` に丸められます**。`0` は聞こえない、`1` はすぐ近くにいるときと同じ大きさです。`1` より大きくはできません
+- **上書きしている間は、距離による減衰の代わりにその値が使われます**。離れても小さくならず、近づいても大きくなりません
+- **アンマウント時に `clearAll()` を呼んでください**。上書きは自動では消えません。残したまま退出すると、次に入ったワールドでも同じ相手に効き続けることがあります
+- 効くのは、ボイスチャットの声とチャットの読み上げです。画面共有の音と、チャットの文字の表示は変わりません
+- `DevEnvironment` では何も起きません（`setOverride` を呼んでも `getOverrides()` は空のままです）。ほかの参加者もいないので、アップロードしたワールドに 2 人以上で入って確かめてください
 
 :::note[旧名称からの移行]
 v0.34.0 で `useAudioVolume` から `useVoiceVolumeOverride` にリネームされました。旧名称は `@deprecated` として引き続き使用可能ですが、新しい名前への移行を推奨します。
