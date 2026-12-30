@@ -2228,7 +2228,7 @@ export function StageVoice() {
     const intervalId = window.setInterval(update, 200);
     return () => {
       window.clearInterval(intervalId);
-      // 残すと、次に入ったワールドでも効き続けることがある
+      // 部品が外れても上書きは残るので、自分で消す
       clearAll();
     };
   }, [remoteUsers, getMovement, setOverride, clearOverride, clearAll, getOverrides]);
@@ -2252,7 +2252,7 @@ export function StageVoice() {
 
 - **`volume` は `0`〜`1` に丸められます**。`0` は聞こえない、`1` はすぐ近くにいるときと同じ大きさです。`1` より大きくはできません
 - **上書きしている間は、距離による減衰の代わりにその値が使われます**。離れても小さくならず、近づいても大きくなりません
-- **アンマウント時に `clearAll()` を呼んでください**。上書きは自動では消えません。残したまま退出すると、次に入ったワールドでも同じ相手に効き続けることがあります
+- **アンマウント時に `clearAll()` を呼んでください**。上書きは、設定した部品が外れただけでは消えず、その相手に効き続けます
 - 効くのは、ボイスチャットの声とチャットの読み上げです。画面共有の音と、チャットの文字の表示は変わりません
 - `DevEnvironment` では何も起きません（`setOverride` を呼んでも `getOverrides()` は空のままです）。ほかの参加者もいないので、アップロードしたワールドに 2 人以上で入って確かめてください
 

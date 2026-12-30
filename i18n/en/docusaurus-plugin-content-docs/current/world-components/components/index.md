@@ -2252,7 +2252,7 @@ export function StageVoice() {
     const intervalId = window.setInterval(update, 200);
     return () => {
       window.clearInterval(intervalId);
-      // Otherwise the overrides can stay in effect in the next world you enter
+      // Overrides outlive this component, so remove them yourself
       clearAll();
     };
   }, [remoteUsers, getMovement, setOverride, clearOverride, clearAll, getOverrides]);
@@ -2276,7 +2276,7 @@ Separating voices by room works the same way. Also check which room you are in w
 
 - **`volume` is clamped to `0`–`1`**. `0` is silent, and `1` is as loud as someone right next to you. You can't go above `1`
 - **While an override is set, its value replaces distance attenuation**. The voice doesn't get quieter as you move away, or louder as you get closer
-- **Call `clearAll()` on unmount**. Overrides are not removed automatically. If you leave them in place, they can still apply to the same people in the next world you enter
+- **Call `clearAll()` on unmount**. Overrides are not removed just because the component that set them unmounts. They keep applying to those people
 - It affects voice chat and the chat readout. Screen share audio and the chat text itself don't change
 - It does nothing in `DevEnvironment` (`getOverrides()` stays empty even after `setOverride`). There are no other participants there either, so check it by entering the uploaded world with two or more people
 
