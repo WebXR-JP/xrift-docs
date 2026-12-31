@@ -273,7 +273,7 @@ import { calculateContentHash } from '@xrift/sdk';
 
 const hash = await calculateContentHash(
   [{ remotePath: 'scene.glb', data: fileData }],
-  { physics: { gravity: -9.8 } },
+  { physics: { gravity: 9.81 } },
 );
 ```
 
