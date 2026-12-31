@@ -99,6 +99,7 @@ createRoot(rootElement).render(
 | `gravity` | `number` | `9.81` | 重力加速度 |
 | `allowInfiniteJump` | `boolean` | `true` | 無限ジャンプの許可 |
 | `respawnThreshold` | `number` | `-10` | この高さを下回るとリスポーン（`DevEnvironment` の `respawnThreshold` prop を指定するとそちらが優先） |
+| `moveSpeed` | `number` | `5` | 歩く速さ（m/s、1〜15。0.82.0 以降）。`DevEnvironment` の `moveSpeed` prop を指定するとそちらが優先 |
 
 #### 提供する機能
 

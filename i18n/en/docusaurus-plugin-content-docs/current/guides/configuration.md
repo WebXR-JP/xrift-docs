@@ -130,6 +130,7 @@ You can customize the physics behavior of the world.
 | `allowInfiniteJump` | boolean | true | Whether to allow infinite jumping |
 | `allowFly` | boolean | true | Whether to allow fly mode |
 | `respawnThreshold` | number | -10 | Players who fall below this height (Y) are sent back to the spawn point |
+| `moveSpeed` | number | 5 | Walking speed (m/s, 1 to 15). Dashing is always 1.5 times this |
 
 #### Basic Settings
 
@@ -187,6 +188,22 @@ If your floor sits below -10, or your world has players falling a long way on pu
 :::warning
 Keep `respawnThreshold` below your spawn point. If it is higher, players fall below it again as soon as they respawn and get stuck respawning over and over.
 :::
+
+#### Change the Movement Speed
+
+In a large world, raise the walking speed to make it easier to get around.
+
+```json
+{
+  "world": {
+    "physics": {
+      "moveSpeed": 10
+    }
+  }
+}
+```
+
+This changes the speed of walking, dashing, and flying. Crouch-walking speed and jump height stay the same. Values outside 1 to 15 are clamped to that range.
 
 #### Low Gravity World (Moon Gravity)
 
