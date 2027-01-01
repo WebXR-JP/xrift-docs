@@ -91,13 +91,14 @@ Automatically detects the project type from `xrift.json` and uploads it. You can
 xrift upload                # Auto-detect from xrift.json
 xrift upload world          # Upload a world
 xrift upload item           # Upload an item
+xrift upload avatar <file>  # Upload an avatar
 ```
 
 ### Options
 
 | Option | Description |
 |-----------|------|
-| `--skip-check` | Skip the security check before uploading |
+| `--skip-check` | Skip the security check before uploading (worlds and items only) |
 
 ### xrift upload world
 
@@ -124,6 +125,31 @@ xrift upload item
 Before uploading, the `item.buildCommand` defined in `xrift.json` runs automatically. For new items, you will be prompted to enter a title (required) and description (optional).
 
 After uploading, a code review is performed automatically. Once the review is passed, the item can be used in worlds from your inventory. New items are created as unlisted; to make one public, turn on "Publish item" on the item's detail page.
+
+### xrift upload avatar
+
+Adds a VRM file to XRift as a new avatar. It does not need `xrift.json`, so you can run it from any directory. Requires CLI 0.28.0 or later.
+
+```bash
+xrift upload avatar ./my-avatar.vrm
+xrift upload avatar ./my-avatar.vrm --name "My Avatar"
+```
+
+| Option | Description |
+|-----------|------|
+| `--name <name>` | Avatar name (1–50 characters). Defaults to the file name without its extension |
+
+The file is optimized automatically on your machine before it is uploaded (about 10 seconds). When the upload finishes, the URL of the avatar's page is shown. To switch to the avatar, click "Use" on that page.
+
+- **Supported files**: VRM 0.x / 1.0 as `.vrm`, `.vrm.glb`, or `.glb` (up to 500 MB, and up to 100 MB after optimization)
+- **Image formats**: Only PNG and JPEG images inside the VRM are supported
+- **Replacing**: Each run adds a new avatar. You cannot replace an existing avatar
+
+To upload a file that is still over 100 MB after optimization or that contains KTX2 or WebP images, or to replace an existing avatar, use the "Avatars" screen in your browser.
+
+:::note
+The first time you run the command, it installs the avatar optimizer (about 300 MB) in `~/.xrift/avatar-tools`. Optimization uses the GPU (WebGPU), so on Linux without a GPU (such as CI) you need a software implementation of Vulkan, such as Mesa's lavapipe.
+:::
 
 ## Security Checks
 
