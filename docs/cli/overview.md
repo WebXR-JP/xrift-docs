@@ -10,6 +10,7 @@ xrift-cli は、XRift ワールドプロジェクトを管理するためのコ�
 
 - 新しいワールドプロジェクトの作成
 - XRift プラットフォームへのワールドのアップロード
+- アバター（VRM）のアップロード
 - ユーザー認証の管理
 
 ## インストール
@@ -41,6 +42,9 @@ xrift create world <project-name>
 
 # ワールドをアップロード（xrift.json から自動判定）
 xrift upload
+
+# アバターをアップロード
+xrift upload avatar <file>
 ```
 
 詳細は [コマンドリファレンス](/cli/commands) を参照してください。

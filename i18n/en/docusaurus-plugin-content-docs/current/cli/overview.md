@@ -10,6 +10,7 @@ xrift-cli is a command-line tool for managing XRift world projects.
 
 - Creation of new world projects
 - Uploading worlds to the XRift platform
+- Uploading avatars (VRM)
 - User authentication management
 
 ## Installation
@@ -41,6 +42,9 @@ xrift create world <project-name>
 
 # Upload world (auto-detected from xrift.json)
 xrift upload
+
+# Upload an avatar
+xrift upload avatar <file>
 ```
 
 For details, refer to the [Command Reference](/cli/commands).
