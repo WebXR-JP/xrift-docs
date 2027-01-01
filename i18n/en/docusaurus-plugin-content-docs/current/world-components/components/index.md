@@ -115,7 +115,7 @@ Clipping distances configurable via the `camera` prop. Corresponds to the `world
 - **Crosshair UI**: Center-screen crosshair (highlights on hit)
 - **Guide UI**: Pointer lock state guidance UI
 - **Controls Help UI**: UI displaying control instructions (from 0.74.0, shown at the bottom right for 5 seconds, as in production)
-- **Dashboard and debug window (0.74.0+)**: Open the same dashboard as production with the ☰ button at the top right or Esc. Turn on the debug window under the developer settings to show FPS, geometry and texture counts, estimated VRAM, and position / movement state on the left of the screen (the setting survives reloads)
+- **Dashboard and debug window (0.74.0+)**: Open the same dashboard as production with the ☰ button at the top right or Esc. Turn on the debug window under the developer settings to show FPS, geometry and texture counts, estimated VRAM, position / movement state, and the room you are in ([`RoomZone`](#roomzone), 0.83.0+) on the left of the screen (the setting survives reloads)
 - **Language switch (0.80.0+)**: "言語（Language）" in the dashboard switches the value `useLanguage` returns and the text of the components (survives reloads)
 - **Mute switch (0.81.0+)**: "ミュート" (Mute) in the dashboard adds you to or removes you from the list `useMutedUserIds` returns (survives reloads)
 
@@ -569,6 +569,58 @@ An instance exists only while people are in it, and is deleted automatically 5 m
 
 ---
 
+### RoomZone
+
+Creates a room inside the instance. Place a box-shaped area, and the **voice, chat, and screen sharing of the people in it are shared only with others in the same room**. Use it to keep conversations apart within one world, such as meeting rooms or a presentation stage.
+
+```tsx
+import { RoomZone } from '@xrift/world-components';
+
+// A meeting room 3m tall, standing on the floor (y = 0)
+<RoomZone
+  id="meeting-01"
+  name="01 Meeting"
+  position={[10, 1.5, 5]}
+  size={[8, 3, 8]}
+/>
+```
+
+It renders nothing. Add walls and floors yourself. For a room that isn't a box, use [`useRoomZone`](#useroomzone).
+
+#### Props
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `id` | `string` | - | Room ID (required). Up to 32 letters, digits, `-`, and `_` |
+| `name` | `string` | - | Room name (required). Shown in the chat input and the participant list |
+| `size` | `[number, number, number]` | - | Size of the box [width, height, depth] (required) |
+| `position` | `[number, number, number]` | `[0, 0, 0]` | Center of the box |
+| `rotation` | `[number, number, number]` | `[0, 0, 0]` | Rotation of the box |
+
+#### What a Room Separates
+
+| Separated | Not separated (everyone sees or hears it) |
+|------|------|
+| Voice | Avatars and their movement, emotes |
+| Chat (and its readout) | Placed items and images |
+| Screen sharing video and audio | World state such as `useInstanceState`, and sound the world plays |
+
+It works like a glass-walled meeting room: people outside can see you, but can't hear you. People who are in no room talk to each other as before. Nothing changes in worlds without rooms.
+
+#### Notes
+
+- **A person is in a room when their feet are in it**. It takes about 0.3 seconds inside to count as having entered
+- **Don't overlap rooms**. Where two rooms overlap, the one placed first wins
+- Several `RoomZone`s with the same `id` form one room, for example an L-shaped one
+- Each room can have one shared screen. If you leave a room while sharing, sharing stops
+- **Anyone can enter**. Whoever walks in hears the conversation. Everyone can see who is in which room in the participant list
+- Only the world can create rooms. It has no effect inside items that people place in an instance
+- In `DevEnvironment`, `Room` in the debug window shows the room you are in. To check that conversations are separated, enter the uploaded world with two or more people
+
+Available in `@xrift/world-components` **0.83.0 and later**.
+
+---
+
 ### ScreenShareDisplay
 
 Displays the screen sharing video as a screen in the 3D space. It retrieves video and status from `ScreenShareContext`.
@@ -589,6 +641,7 @@ import { ScreenShareDisplay } from '@xrift/world-components';
 | `width` | `number` | `4` | Width of the screen (Height is automatically calculated at 16:9) |
 | `targetFps` | `number` | - | Texture update FPS limit for low-spec devices (unlimited when omitted) |
 | `placeholderImageUrl` | `string` | - | URL of a placeholder image shown while no screen is being shared |
+| `roomZoneId` | `string` | - | ID of the room ([`RoomZone`](#roomzone)) the screen is in. It shows video and can be operated only while you are in that room (0.83.0 and later) |
 
 :::tip[Maintaining Aspect Ratio]
 The aspect ratio of the video is automatically maintained. Video other than 16:9 will be displayed correctly with black bars.
@@ -600,8 +653,26 @@ When `placeholderImageUrl` is specified, the image is displayed on the screen wh
 Since the image is loaded as a WebGL texture, specify an image URL that allows CORS (images uploaded to xrift work as-is).
 :::
 
+:::tip[Screens Inside a Room]
+With rooms made by [`RoomZone`](#roomzone), each room can have its own shared screen. Set `roomZoneId` on a screen inside a room. While you are outside, it shows the placeholder image instead of the video.
+
+```tsx
+<RoomZone
+  id="stage"
+  name="03 Stage"
+  position={[0, 2, 0]}
+  size={[10, 4, 10]}
+/>
+<ScreenShareDisplay
+  id="stage-screen"
+  roomZoneId="stage"
+  position={[0, 2, -4.9]}
+/>
+```
+:::
+
 :::note[Limitations]
-Only one screen can be shared per world. While it is possible to place multiple `ScreenShareDisplay` components, they will all display the same screen.
+Only one screen can be shared at a time (one per room when the world has rooms). While it is possible to place multiple `ScreenShareDisplay` components, they will all display the same screen.
 :::
 
 ---
@@ -1292,6 +1363,40 @@ The `Portal` component internally uses `useConfirm`. When using Portal, you don'
 
 ---
 
+### useCurrentRoomZone
+
+A hook that returns the room you are in. Create rooms with [`RoomZone`](#roomzone) or [`useRoomZone`](#useroomzone).
+
+```tsx
+import { useCurrentRoomZone } from '@xrift/world-components';
+import { Text } from '@react-three/drei';
+
+// Show a note only to people on the stage
+export function StageGuide() {
+  const zone = useCurrentRoomZone();
+
+  // Adding Text later hides the world for a moment while its font loads.
+  // Toggle visible instead
+  return (
+    <Text
+      position={[0, 2, -3]}
+      fontSize={0.2}
+      visible={zone?.id === 'stage'}
+    >
+      Only people on the stage can hear this conversation
+    </Text>
+  );
+}
+```
+
+#### Return Value
+
+`{ id: string; name: string } | null`. It is `null` when you are in no room.
+
+Available in `@xrift/world-components` **0.83.0 and later**.
+
+---
+
 ### useDefaultFont
 
 A hook that loads multilingual MSDF fonts for UIKit (`@pmndrs/uikit`). When loading completes, the fonts are also registered as uikit global properties, so `fontFamily="ja"` works without passing `fontFamilies` to `Container` explicitly.
@@ -1888,6 +1993,40 @@ Switch your own mute with "ミュート" (Mute) in the `DevEnvironment` dashboar
 :::caution[Supported versions]
 Available in `@xrift/world-components` 0.81.0 and later.
 :::
+
+---
+
+### useRoomZone
+
+A hook that creates a room of any shape inside the instance. If a box is enough, [`RoomZone`](#roomzone) is simpler. What a room separates, and the notes, are the same as for `RoomZone`.
+
+```tsx
+import { useRoomZone } from '@xrift/world-components';
+
+// Within 5m of the center is inside the room
+const isInStage = ({ x, z }: { x: number; z: number }) =>
+  Math.hypot(x, z) < 5;
+
+export function Stage() {
+  useRoomZone({ id: 'stage', name: '03 Stage', contains: isInStage });
+
+  return <mesh>{/* What the stage looks like */}</mesh>;
+}
+```
+
+#### Arguments
+
+| Property | Type | Description |
+|----------|------|-------------|
+| `id` | `string` | Room ID. Up to 32 letters, digits, `-`, and `_` |
+| `name` | `string` | Room name. Shown in the chat input and the participant list |
+| `contains` | `(position: { x: number; y: number; z: number }) => boolean` | Returns `true` when the position of a person's feet (world coordinates) is inside the room |
+
+:::caution[When you also check the height]
+Sitting down moves the feet slightly below the floor. If you check `y`, treat about 1m below the floor as inside the room. Without that margin, people drop out of the room the moment they sit down, and their voice is heard outside.
+:::
+
+Available in `@xrift/world-components` **0.83.0 and later**.
 
 ---
 
@@ -2606,7 +2745,7 @@ Available in `@xrift/world-components` 0.58.0 and later.
 
 ### useVoiceVolumeOverride
 
-A hook that sets how loud each other participant's voice is. Use it to make people on a stage clear even from distant seats, or to silence people who are in another room.
+A hook that sets how loud each other participant's voice is. Use it to make people on a stage clear even from distant seats, or to silence the audience.
 
 :::caution[It only changes what you hear]
 `setOverride(userId, volume)` only changes **how loud that person sounds on the device that called it**. It is not synced to anyone else. Passing your own id does not make your voice louder for everyone.
@@ -2659,7 +2798,9 @@ export function StageVoice() {
 }
 ```
 
-Separating voices by room works the same way. Also check which room you are in with `getLocalMovement()`, then set `0` for people in a different room and `1` for people in the same room.
+:::tip[To separate conversations by room]
+Use [`RoomZone`](#roomzone). Setting the volume to `0` still sends the voice to the other person's device, and doesn't separate chat or screen sharing. You can use this hook inside a room too, to change how loud people sound.
+:::
 
 #### Return Value
 
@@ -2676,6 +2817,7 @@ Separating voices by room works the same way. Also check which room you are in w
 - **While an override is set, its value replaces distance attenuation**. The voice doesn't get quieter as you move away, or louder as you get closer
 - **Call `clearAll()` on unmount**. Overrides are not removed just because the component that set them unmounts. They keep applying to those people
 - It affects voice chat and the chat readout. Screen share audio and the chat text itself don't change
+- People in a different room ([`RoomZone`](#roomzone)) stay silent even if you set an override
 - It does nothing in `DevEnvironment` (`getOverrides()` stays empty even after `setOverride`). There are no other participants there either, so check it by entering the uploaded world with two or more people
 
 :::note[Migration from old name]
