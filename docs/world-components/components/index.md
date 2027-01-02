@@ -585,7 +585,7 @@ import { RoomZone } from '@xrift/world-components';
 />
 ```
 
-見た目は何も出ません。壁や床は別に置きます。箱で表せない形の部屋は [`useRoomZone`](#useroomzone) で作ります。
+見た目は何も出ません。壁や床は別に置きます。箱で表せない形の部屋や、チームごとの部屋は [`useRoomZone`](#useroomzone) で作ります。
 
 #### Props
 
@@ -1977,7 +1977,7 @@ function MuteSign() {
 
 ### useRoomZone
 
-インスタンスの中に、好きな形の部屋を作るフックです。箱の形でよければ、[`RoomZone`](#roomzone) のほうが簡単です。部屋で分かれるものと注意事項は、`RoomZone` と同じです。
+インスタンスの中に、好きな形の部屋を作るフックです。場所ではなく、[チームで分ける](#チームで分ける)こともできます。箱の形でよければ、[`RoomZone`](#roomzone) のほうが簡単です。部屋で分かれるものと注意事項は、`RoomZone` と同じです。
 
 ```tsx
 import { useRoomZone } from '@xrift/world-components';
@@ -1999,11 +1999,46 @@ export function Stage() {
 |----------|------|-------------|
 | `id` | `string` | 部屋の ID。英数字と `-` `_` の 32 文字まで |
 | `name` | `string` | 部屋の名前。チャットの入力欄や参加者一覧に出ます |
-| `contains` | `(position: { x: number; y: number; z: number }) => boolean` | 足元の位置（ワールド座標）が部屋の中なら `true` を返す関数 |
+| `contains` | `(position: { x: number; y: number; z: number }) => boolean` | 自分が部屋の中にいるなら `true` を返す関数。足元の位置（ワールド座標）を受け取ります |
 
 :::caution[高さで絞るとき]
 座ると、足元の位置が床より少し下がります。`y` も見るときは、床より 1m ほど下までを部屋の中にしてください。余裕が無いと、座ったとたんに部屋から外れて、声が外に聞こえます。
 :::
+
+#### チームで分ける
+
+`contains` で位置を見る必要はありません。対戦ゲームなら、自分のチームで判定すると、同じチームの人とだけ話せます。
+
+```tsx
+import { useRoomZone } from '@xrift/world-components';
+
+interface Props {
+  /** 自分のチーム。決まっていないときや観戦中は null */
+  team: 'red' | 'blue' | null;
+}
+
+export function TeamVoice({ team }: Props) {
+  useRoomZone({
+    id: 'red',
+    name: '赤チーム',
+    contains: () => team === 'red',
+  });
+  useRoomZone({
+    id: 'blue',
+    name: '青チーム',
+    contains: () => team === 'blue',
+  });
+
+  return null;
+}
+```
+
+`team` が変わると、0.3 秒ほどで切り替わります。試合が終わったら全員の `team` を `null` に戻すと、また全員で話せます。
+
+- チャットと画面共有も、チームごとに分かれます。声だけを分けることはできません
+- `team` が `null` の人に、チームの声は届きません
+- 離れた味方の声は小さくなります。どこにいても同じ大きさで聞かせるときは、[`useVoiceVolumeOverride`](#usevoicevolumeoverride) で音量を固定してください
+- どの部屋にいるかは、それぞれの端末が決めます。細工をすると相手のチームにも入れるので、不正は防げません
 
 `@xrift/world-components` **0.83.0 以降**で利用できます。
 

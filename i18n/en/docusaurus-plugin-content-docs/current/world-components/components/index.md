@@ -585,7 +585,7 @@ import { RoomZone } from '@xrift/world-components';
 />
 ```
 
-It renders nothing. Add walls and floors yourself. For a room that isn't a box, use [`useRoomZone`](#useroomzone).
+It renders nothing. Add walls and floors yourself. For a room that isn't a box, or a room for each team, use [`useRoomZone`](#useroomzone).
 
 #### Props
 
@@ -1998,7 +1998,7 @@ Available in `@xrift/world-components` 0.81.0 and later.
 
 ### useRoomZone
 
-A hook that creates a room of any shape inside the instance. If a box is enough, [`RoomZone`](#roomzone) is simpler. What a room separates, and the notes, are the same as for `RoomZone`.
+A hook that creates a room of any shape inside the instance. You can also [split by team](#split-by-team) instead of by place. If a box is enough, [`RoomZone`](#roomzone) is simpler. What a room separates, and the notes, are the same as for `RoomZone`.
 
 ```tsx
 import { useRoomZone } from '@xrift/world-components';
@@ -2020,11 +2020,46 @@ export function Stage() {
 |----------|------|-------------|
 | `id` | `string` | Room ID. Up to 32 letters, digits, `-`, and `_` |
 | `name` | `string` | Room name. Shown in the chat input and the participant list |
-| `contains` | `(position: { x: number; y: number; z: number }) => boolean` | Returns `true` when the position of a person's feet (world coordinates) is inside the room |
+| `contains` | `(position: { x: number; y: number; z: number }) => boolean` | Returns `true` when you are inside the room. Receives the position of your feet (world coordinates) |
 
 :::caution[When you also check the height]
 Sitting down moves the feet slightly below the floor. If you check `y`, treat about 1m below the floor as inside the room. Without that margin, people drop out of the room the moment they sit down, and their voice is heard outside.
 :::
+
+#### Split by Team
+
+`contains` doesn't have to look at the position. In a team game, check your own team instead, and people can talk only with their teammates.
+
+```tsx
+import { useRoomZone } from '@xrift/world-components';
+
+interface Props {
+  /** Your own team. null if undecided or watching */
+  team: 'red' | 'blue' | null;
+}
+
+export function TeamVoice({ team }: Props) {
+  useRoomZone({
+    id: 'red',
+    name: 'Red Team',
+    contains: () => team === 'red',
+  });
+  useRoomZone({
+    id: 'blue',
+    name: 'Blue Team',
+    contains: () => team === 'blue',
+  });
+
+  return null;
+}
+```
+
+When `team` changes, the switch takes about 0.3 seconds. After the match, set everyone's `team` back to `null`, and everyone can talk together again.
+
+- Chat and screen sharing are split by team too. You can't split only the voice
+- People whose `team` is `null` don't hear either team
+- Teammates farther away sound quieter. To hear them at the same volume anywhere, fix their volume with [`useVoiceVolumeOverride`](#usevoicevolumeoverride)
+- Each person's device decides which room they are in. A modified client could join the other team, so this doesn't prevent cheating
 
 Available in `@xrift/world-components` **0.83.0 and later**.
 
